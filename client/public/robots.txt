@@ -1,0 +1,14 @@
+User-agent: *
+Allow: /
+
+# Authenticated / transactional areas — no SEO value, keep out of the index
+Disallow: /ndri-console
+Disallow: /dashboard
+Disallow: /buyer
+Disallow: /seller
+Disallow: /vendor
+Disallow: /checkout
+Disallow: /subscription
+Disallow: /login
+
+Sitemap: https://dhenuhaat.ndri.res.in/sitemap.xml

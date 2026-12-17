@@ -1,0 +1,78 @@
+name: CI/CD - Deploy FE to Cpanel via SSH
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    types:
+      - closed
+    branches:
+      - main
+
+# The SPA is a set of static files (HTML/JS/CSS). We build it in CI and rsync the
+# build output into the cPanel web docroot. No npm install / no app restart on the
+# server (unlike the backend workflow) because nothing runs server-side here.
+env:
+  # Where the built site should land on the cPanel account. Edit this to match your
+  # account. Examples:
+  #   ~/public_html/            -> primary domain docroot
+  #   ~/public_html/dhenuhaat/  -> a subfolder / subdomain docroot
+  # The trailing slash matters for rsync. WARNING: this folder is wiped by --delete,
+  # so point it at a docroot that holds ONLY the SPA.
+  REMOTE_PATH: "~/public_html/"
+
+jobs:
+  build-and-deploy:
+    if: github.event.pull_request.merged == true || github.event_name == 'push'
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      # The client imports @dhenuhaat/seo as a file: dependency (../shared/seo).
+      # Build the shared package first so its dist/ exists when the client compiles.
+      - name: Build shared SEO package
+        working-directory: shared/seo
+        run: |
+          npm install
+          npm run build
+
+      - name: Install Dependencies & Build Client
+        working-directory: client
+        run: |
+          npm install
+          npm run build
+
+      - name: Debug
+        working-directory: client
+        run: |
+          pwd
+          ls -la
+          ls -la dist
+
+      - name: Install SSH Key
+        uses: webfactory/ssh-agent@v0.9.0
+        with:
+          ssh-private-key: ${{ secrets.PRIVATE_KEY }}
+
+      - name: Test SSH Connection
+        run: |
+          ssh -o StrictHostKeyChecking=no \
+          ${{ secrets.FTP_USERNAME }}@${{ secrets.SSH_HOST }} \
+          "pwd && whoami"
+
+      # Trailing slash on 'client/dist/' copies the CONTENTS of dist into REMOTE_PATH
+      # (so index.html lands directly in the docroot), not a nested dist/ folder.
+      - name: Deploy Files
+        run: |
+          rsync -avz --delete \
+            -e "ssh -o StrictHostKeyChecking=no" \
+            client/dist/ \
+            ${{ secrets.FTP_USERNAME }}@${{ secrets.SSH_HOST }}:${{ env.REMOTE_PATH }}

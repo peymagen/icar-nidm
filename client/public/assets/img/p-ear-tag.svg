@@ -1,0 +1,4 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300" width="400" height="300">
+<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#eef8ff"/></linearGradient>
+<filter id="s" x="-10%" y="-10%" width="120%" height="130%"><feDropShadow dx="0" dy="6" stdDeviation="8" flood-color="#0c4425" flood-opacity=".18"/></filter></defs>
+<rect width="400" height="300" fill="url(#g)"/><g filter="url(#s)"><path d="M150 70 h100 a14 14 0 0 1 14 14 v130 l-64 36 l-64 -36 v-130 a14 14 0 0 1 14 -14z" fill="#f4c20d" stroke="#d9a400"/><circle cx="200" cy="92" r="9" fill="#ffffff" stroke="#b58900"/><text x="200" y="150" font-family="Segoe UI,Arial" font-size="20" font-weight="700" fill="#1d2733" text-anchor="middle">INAPH</text><text x="200" y="176" font-family="Segoe UI,Arial" font-size="13" font-weight="700" fill="#1d2733" text-anchor="middle">HR-KNL-XXXX</text></g></svg>

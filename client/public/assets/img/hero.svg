@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="500" viewBox="0 0 1600 500">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2b6ea8"/><stop offset="1" stop-color="#5a9bd0"/>
+    </linearGradient>
+    <linearGradient id="field" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#4f9d5a"/><stop offset="1" stop-color="#2f7a3c"/>
+    </linearGradient>
+  </defs>
+  <rect width="1600" height="500" fill="url(#sky)"/>
+  <circle cx="1300" cy="110" r="55" fill="#ffe08a" opacity=".9"/>
+  <path d="M0 330 Q400 280 800 320 T1600 310 V500 H0 Z" fill="url(#field)"/>
+  <path d="M0 380 Q500 340 1000 375 T1600 370 V500 H0 Z" fill="#3c8a49" opacity=".7"/>
+  <g fill="#3a2a1f" opacity=".85">
+    <ellipse cx="520" cy="410" rx="70" ry="38"/>
+    <rect x="455" y="395" width="26" height="40" rx="6"/>
+    <rect x="560" y="395" width="26" height="40" rx="6"/>
+    <circle cx="595" cy="372" r="26"/>
+  </g>
+  <g fill="#23201e" opacity=".85">
+    <ellipse cx="980" cy="420" rx="80" ry="42"/>
+    <rect x="910" y="405" width="28" height="44" rx="6"/>
+    <rect x="1022" y="405" width="28" height="44" rx="6"/>
+    <circle cx="1058" cy="382" r="28"/>
+  </g>
+</svg>

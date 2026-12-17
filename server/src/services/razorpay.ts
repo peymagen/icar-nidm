@@ -1,0 +1,40 @@
+import crypto from "crypto";
+import { config } from "../config";
+
+// razorpay has no bundled types we depend on; load lazily so the app runs
+// even before `npm install` of the optional SDK in a minimal setup.
+let instance: any = null;
+if (config.razorpay.enabled) {
+  // eslint-disable-next-line @typescript-eslint/no-var-requires
+  const Razorpay = require("razorpay");
+  instance = new Razorpay({ key_id: config.razorpay.keyId, key_secret: config.razorpay.keySecret });
+  console.log("✓ Razorpay configured");
+}
+
+export interface CreatedOrder {
+  mock: boolean;
+  orderId: string;
+  amount: number;       // paise
+  currency: string;
+  keyId: string;
+}
+
+/** Create a Razorpay order. In mock mode (no keys) returns a fake order. */
+export async function createOrder(amountInr: number, receipt: string): Promise<CreatedOrder> {
+  const amount = Math.round(amountInr * 100);
+  if (!instance) {
+    return { mock: true, orderId: "mock_" + Date.now(), amount, currency: "INR", keyId: "" };
+  }
+  const order = await instance.orders.create({ amount, currency: "INR", receipt });
+  return { mock: false, orderId: order.id, amount, currency: "INR", keyId: config.razorpay.keyId };
+}
+
+/** Verify the checkout signature returned by Razorpay. Mock payments pass. */
+export function verifySignature(orderId: string, paymentId: string, signature: string): boolean {
+  if (!config.razorpay.enabled || orderId.startsWith("mock_")) return true;
+  const expected = crypto
+    .createHmac("sha256", config.razorpay.keySecret)
+    .update(`${orderId}|${paymentId}`)
+    .digest("hex");
+  return expected === signature;
+}

@@ -1,0 +1,24 @@
+{
+  "name": "dhenuhaat-web",
+  "version": "0.1.0",
+  "private": true,
+  "description": "DHENUHAAT web tier: serves the built SPA and injects per-route OG/meta for social crawlers, using @dhenuhaat/seo. Fronts the API; never serves /api itself.",
+  "type": "module",
+  "scripts": {
+    "dev": "node src/index.ts",
+    "build": "tsc -p tsconfig.json",
+    "start": "node dist/index.js",
+    "test": "node --test src/",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "dependencies": {
+    "@dhenuhaat/seo": "file:../shared/seo",
+    "express": "^5.1.0",
+    "ioredis": "^5.4.1"
+  },
+  "devDependencies": {
+    "@types/express": "^5.0.0",
+    "@types/node": "^22.10.0",
+    "typescript": "^5.7.2"
+  }
+}
