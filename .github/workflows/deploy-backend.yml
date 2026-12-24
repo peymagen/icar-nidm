@@ -10,21 +10,22 @@ on:
     branches:
       - main
 
-# The backend is a Node/Express (TypeScript) app. We compile it in CI (tsc ->
-# dist/) and rsync the build output + runtime files to the cPanel account, then
-# run `npm install` inside the account's Node virtualenv and restart Passenger.
+# The backend is a Node/Express (TypeScript) app. This cPanel account's SSH is
+# shell-restricted (arbitrary remote commands get reset), so — like the frontend
+# workflow — we do ALL the work in CI and only rsync files to the server. No
+# remote command execution is used.
 #
-# Unlike the frontend (static files), the server has runtime dependencies and a
-# running process, so this workflow installs deps remotely and restarts the app.
+# What we ship to the Passenger app root (~/icarkernal):
+#   dist/          compiled server (tsc)
+#   db/            SQL + i18n files the server reads at runtime
+#   node_modules/  production deps built in CI (server has no native modules)
+#   app.js         Passenger startup shim -> requires ./dist/index.js
+#   package.json / package-lock.json
+#   tmp/restart.txt  rewritten each run so its mtime changes -> Passenger restarts
 env:
-  # App root for cPanel "Setup Node.js App" (Passenger). Keep it OUTSIDE
-  # public_html so server code is never web-served. This must match the
-  # "Application root" you set in cPanel -> Setup Node.js App.
+  # App root of the cPanel "Setup Node.js App" (Passenger). Must match the
+  # "Application root" set in cPanel. Keep it OUTSIDE public_html.
   REMOTE_PATH: "~/icarkernal"
-  # Base name of the app root; the Node virtualenv cPanel creates lives at
-  # ~/nodevenv/<APP_NAME>/<node-version>/bin/activate. Used to activate the
-  # right npm before installing.
-  APP_NAME: "icarkernal"
 
 jobs:
   build-and-deploy:
@@ -40,11 +41,18 @@ jobs:
         with:
           node-version: "22"
 
-      - name: Install Dependencies & Build Server
+      # Build with dev deps (needs typescript), then reinstall prod-only deps so
+      # the node_modules we ship contains no devDependencies.
+      - name: Build server & assemble production files
         working-directory: server
         run: |
-          npm install
+          npm ci
           npm run build
+          rm -rf node_modules
+          npm ci --omit=dev --no-audit --no-fund
+          # Passenger restart trigger: unique content each run -> changed mtime.
+          mkdir -p tmp
+          echo "restart $(date -u +%Y-%m-%dT%H:%M:%SZ) ${GITHUB_SHA}" > tmp/restart.txt
 
       - name: Debug
         working-directory: server
@@ -58,21 +66,7 @@ jobs:
         with:
           ssh-private-key: ${{ secrets.PRIVATE_KEY }}
 
-      - name: Test SSH Connection
-        run: |
-          ssh -o StrictHostKeyChecking=no \
-          ${{ secrets.FTP_USERNAME }}@${{ secrets.SSH_HOST }} \
-          "pwd && whoami"
-
-      # Make sure the app root exists before we rsync into its subfolders.
-      - name: Ensure app root exists
-        run: |
-          ssh -o StrictHostKeyChecking=no \
-          ${{ secrets.FTP_USERNAME }}@${{ secrets.SSH_HOST }} \
-          "mkdir -p ${{ env.REMOTE_PATH }}/dist ${{ env.REMOTE_PATH }}/db ${{ env.REMOTE_PATH }}/tmp"
-
-      # 1) Compiled server -> dist/. --delete here is safe: it is scoped to the
-      #    remote dist/ folder, so stale .js from a previous build are removed.
+      # 1) Compiled server -> dist/ (scoped --delete clears stale build output).
       - name: Deploy compiled server (dist/)
         run: |
           rsync -avz --delete \
@@ -80,8 +74,7 @@ jobs:
             server/dist/ \
             ${{ secrets.FTP_USERNAME }}@${{ secrets.SSH_HOST }}:${{ env.REMOTE_PATH }}/dist/
 
-      # 2) SQL / i18n files the server reads at runtime (db.ts loads
-      #    ../db/*.sql relative to dist/). Scoped --delete on db/ only.
+      # 2) Runtime SQL / i18n files (db.ts reads ../db/*.sql relative to dist/).
       - name: Deploy db files (db/)
         run: |
           rsync -avz --delete \
@@ -89,8 +82,17 @@ jobs:
             server/db/ \
             ${{ secrets.FTP_USERNAME }}@${{ secrets.SSH_HOST }}:${{ env.REMOTE_PATH }}/db/
 
-      # 3) Root runtime files: Passenger startup shim + manifest for npm install.
-      #    No --delete here, so the remote .env, node_modules and tmp/ are kept.
+      # 3) Production dependencies (no native modules, so Linux CI output runs
+      #    as-is on the host). Scoped --delete keeps node_modules clean.
+      - name: Deploy node_modules
+        run: |
+          rsync -avz --delete \
+            -e "ssh -o StrictHostKeyChecking=no" \
+            server/node_modules/ \
+            ${{ secrets.FTP_USERNAME }}@${{ secrets.SSH_HOST }}:${{ env.REMOTE_PATH }}/node_modules/
+
+      # 4) Root runtime files (startup shim + manifests). No --delete, so the
+      #    remote .env placed via cPanel is preserved.
       - name: Deploy root files (app.js, package manifests)
         run: |
           rsync -avz \
@@ -98,16 +100,11 @@ jobs:
             server/app.js server/package.json server/package-lock.json \
             ${{ secrets.FTP_USERNAME }}@${{ secrets.SSH_HOST }}:${{ env.REMOTE_PATH }}/
 
-      # 4) Install production deps inside the cPanel Node virtualenv, then
-      #    restart Passenger by touching tmp/restart.txt.
-      - name: Install deps & restart app
+      # 5) Restart Passenger by updating tmp/restart.txt (file update, not a
+      #    remote command). Its new mtime makes Passenger reload the app.
+      - name: Request Passenger restart
         run: |
-          ssh -o StrictHostKeyChecking=no \
-          ${{ secrets.FTP_USERNAME }}@${{ secrets.SSH_HOST }} \
-          "set -e; \
-           source ~/nodevenv/${{ env.APP_NAME }}/*/bin/activate 2>/dev/null || echo 'WARN: nodevenv activate not found; using system node/npm'; \
-           cd ${{ env.REMOTE_PATH }}; \
-           npm install --omit=dev --no-audit --no-fund; \
-           mkdir -p tmp; \
-           touch tmp/restart.txt; \
-           echo 'Backend deployed and Passenger restart requested.'"
+          rsync -avz \
+            -e "ssh -o StrictHostKeyChecking=no" \
+            server/tmp/restart.txt \
+            ${{ secrets.FTP_USERNAME }}@${{ secrets.SSH_HOST }}:${{ env.REMOTE_PATH }}/tmp/restart.txt
