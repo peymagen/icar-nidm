@@ -22,6 +22,11 @@ export const config = {
   session: {
     secret: process.env.SESSION_SECRET || "dev-session-secret-change-me",
     ttlHours: Number(process.env.SESSION_TTL_HOURS || 72),
+    // Set when the front-end is served from a DIFFERENT origin than the API
+    // (e.g. client on app.example.com, API on ndri.peymagen.com). Switches the
+    // session cookie to SameSite=None; Secure so the browser attaches it to
+    // cross-site requests. Leave off for same-origin deploys (SameSite=Lax).
+    crossSite: bool(process.env.SESSION_CROSS_SITE, false),
   },
 
   captchaEnabled: bool(process.env.CAPTCHA_ENABLED, true),

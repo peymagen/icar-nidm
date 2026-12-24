@@ -7,8 +7,11 @@ import { redisClient } from "../redis";
  * Everything here is dependency-free so it cannot drift with third-party defaults:
  *   - securityHeaders(): HSTS (prod), nosniff, frame denial, referrer / permissions policy, no X-Powered-By
  *   - forceHttps():      redirect plain HTTP behind the reverse proxy (prod)
- *   - csrfGuard():       state-changing requests must come from our own front-end (custom header + Origin check);
- *                        together with SameSite=lax cookies this blocks cross-site request forgery
+ *   - csrfGuard():       state-changing requests must come from our own front-end (custom header + Origin check).
+ *                        The custom header (X-Requested-With) cannot be forged by a cross-site <form>/<img> and is
+ *                        only sent after a CORS pre-flight we control, so this blocks CSRF on its own — in same-origin
+ *                        deploys SameSite=lax cookies add a second layer; in cross-site mode (SESSION_CROSS_SITE)
+ *                        the cookie is SameSite=None and this header+Origin check is the sole CSRF defence.
  *   - rateLimit():       fixed-window limiter per IP (Redis when available, else in-process)
  *   - lockout helpers:   progressive lockout of login / OTP by identifier + IP
  */

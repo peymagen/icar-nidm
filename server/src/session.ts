@@ -30,8 +30,10 @@ export function sessionMiddleware() {
     rolling: true,
     cookie: {
       httpOnly: true,
-      sameSite: "lax",
-      secure: !isDev, // requires HTTPS in production
+      // Cross-site (client on another origin) needs SameSite=None, which the
+      // browser only honours on a Secure cookie — so it implies HTTPS.
+      sameSite: config.session.crossSite ? "none" : "lax",
+      secure: config.session.crossSite || !isDev, // requires HTTPS in production
       maxAge: config.session.ttlHours * 3600 * 1000,
     },
   });

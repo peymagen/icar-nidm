@@ -1,7 +1,12 @@
 import axios from "axios";
 
 // Cookie-based sessions: send the session cookie with every request.
-export const api = axios.create({ baseURL: "/api", withCredentials: true });
+// Base URL is configurable (VITE_API_URL); defaults to a same-origin "/api" so
+// the app works behind any host without a rebuild.
+export const api = axios.create({
+  baseURL: (import.meta.env.VITE_API_URL as string) || "/api",
+  withCredentials: true,
+});
 
 // The UI language travels with every request (X-Lang) so API error messages and
 // the e-mails the server sends follow the English / हिन्दी toggle.
