@@ -10,21 +10,25 @@ on:
     branches:
       - main
 
-# The backend is a Node/Express (TypeScript) app. This cPanel account's SSH is
-# shell-restricted (arbitrary remote commands get reset), so — like the frontend
-# workflow — we do ALL the work in CI and only rsync files to the server. No
-# remote command execution is used.
+# The backend is a Node/Express (TypeScript) app on a cPanel account that uses
+# CloudLinux Node.js Selector (Passenger). Two host facts shape this workflow:
+#
+#   1. Arbitrary remote SSH commands get reset ("connection reset by peer"),
+#      but rsync is allowed. So we do ALL build work in CI and only rsync files.
+#   2. CloudLinux manages node_modules itself: ~/icarkernal/node_modules must be
+#      the symlink it creates (via "Run NPM Install" in the Node.js App panel,
+#      or `cloudlinux-selector install-modules`), NOT a real folder. So we must
+#      NOT ship node_modules — dependencies are installed on the server by the
+#      Selector whenever package.json / package-lock.json change.
 #
 # What we ship to the Passenger app root (~/icarkernal):
-#   dist/          compiled server (tsc)
-#   db/            SQL + i18n files the server reads at runtime
-#   node_modules/  production deps built in CI (server has no native modules)
-#   app.js         Passenger startup shim -> requires ./dist/index.js
-#   package.json / package-lock.json
+#   dist/            compiled server (tsc)
+#   db/              SQL + i18n files the server reads at runtime
+#   app.js           Passenger startup shim -> requires ./dist/index.js
+#   package.json / package-lock.json   (so "Run NPM Install" has the manifest)
 #   tmp/restart.txt  rewritten each run so its mtime changes -> Passenger restarts
 env:
-  # App root of the cPanel "Setup Node.js App" (Passenger). Must match the
-  # "Application root" set in cPanel. Keep it OUTSIDE public_html.
+  # App root of the cPanel "Setup Node.js App". Must match its "Application root".
   REMOTE_PATH: "~/icarkernal"
 
 jobs:
@@ -41,15 +45,11 @@ jobs:
         with:
           node-version: "22"
 
-      # Build with dev deps (needs typescript), then reinstall prod-only deps so
-      # the node_modules we ship contains no devDependencies.
-      - name: Build server & assemble production files
+      - name: Build server
         working-directory: server
         run: |
           npm ci
           npm run build
-          rm -rf node_modules
-          npm ci --omit=dev --no-audit --no-fund
           # Passenger restart trigger: unique content each run -> changed mtime.
           mkdir -p tmp
           echo "restart $(date -u +%Y-%m-%dT%H:%M:%SZ) ${GITHUB_SHA}" > tmp/restart.txt
@@ -58,7 +58,6 @@ jobs:
         working-directory: server
         run: |
           pwd
-          ls -la
           ls -la dist
 
       - name: Install SSH Key
@@ -82,17 +81,8 @@ jobs:
             server/db/ \
             ${{ secrets.FTP_USERNAME }}@${{ secrets.SSH_HOST }}:${{ env.REMOTE_PATH }}/db/
 
-      # 3) Production dependencies (no native modules, so Linux CI output runs
-      #    as-is on the host). Scoped --delete keeps node_modules clean.
-      - name: Deploy node_modules
-        run: |
-          rsync -avz --delete \
-            -e "ssh -o StrictHostKeyChecking=no" \
-            server/node_modules/ \
-            ${{ secrets.FTP_USERNAME }}@${{ secrets.SSH_HOST }}:${{ env.REMOTE_PATH }}/node_modules/
-
-      # 4) Root runtime files (startup shim + manifests). No --delete, so the
-      #    remote .env placed via cPanel is preserved.
+      # 3) Root runtime files: startup shim + manifests. NO --delete, so the
+      #    node_modules symlink and the cPanel-managed .env are left untouched.
       - name: Deploy root files (app.js, package manifests)
         run: |
           rsync -avz \
@@ -100,7 +90,7 @@ jobs:
             server/app.js server/package.json server/package-lock.json \
             ${{ secrets.FTP_USERNAME }}@${{ secrets.SSH_HOST }}:${{ env.REMOTE_PATH }}/
 
-      # 5) Restart Passenger by updating tmp/restart.txt (file update, not a
+      # 4) Restart Passenger by updating tmp/restart.txt (a file update, not a
       #    remote command). Its new mtime makes Passenger reload the app.
       - name: Request Passenger restart
         run: |
