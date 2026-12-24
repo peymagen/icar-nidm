@@ -1,5 +1,7 @@
 node_modules/
 dist/
+!shared/seo/dist/
+!shared/seo/dist/**
 build/
 .env
 *.log
