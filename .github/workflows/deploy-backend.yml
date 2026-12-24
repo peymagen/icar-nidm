@@ -1,0 +1,113 @@
+name: CI/CD - Deploy BE to Cpanel via SSH
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    types:
+      - closed
+    branches:
+      - main
+
+# The backend is a Node/Express (TypeScript) app. We compile it in CI (tsc ->
+# dist/) and rsync the build output + runtime files to the cPanel account, then
+# run `npm install` inside the account's Node virtualenv and restart Passenger.
+#
+# Unlike the frontend (static files), the server has runtime dependencies and a
+# running process, so this workflow installs deps remotely and restarts the app.
+env:
+  # App root for cPanel "Setup Node.js App" (Passenger). Keep it OUTSIDE
+  # public_html so server code is never web-served. This must match the
+  # "Application root" you set in cPanel -> Setup Node.js App.
+  REMOTE_PATH: "~/icarkernal"
+  # Base name of the app root; the Node virtualenv cPanel creates lives at
+  # ~/nodevenv/<APP_NAME>/<node-version>/bin/activate. Used to activate the
+  # right npm before installing.
+  APP_NAME: "icarkernal"
+
+jobs:
+  build-and-deploy:
+    if: github.event.pull_request.merged == true || github.event_name == 'push'
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install Dependencies & Build Server
+        working-directory: server
+        run: |
+          npm install
+          npm run build
+
+      - name: Debug
+        working-directory: server
+        run: |
+          pwd
+          ls -la
+          ls -la dist
+
+      - name: Install SSH Key
+        uses: webfactory/ssh-agent@v0.9.0
+        with:
+          ssh-private-key: ${{ secrets.PRIVATE_KEY }}
+
+      - name: Test SSH Connection
+        run: |
+          ssh -o StrictHostKeyChecking=no \
+          ${{ secrets.FTP_USERNAME }}@${{ secrets.SSH_HOST }} \
+          "pwd && whoami"
+
+      # Make sure the app root exists before we rsync into its subfolders.
+      - name: Ensure app root exists
+        run: |
+          ssh -o StrictHostKeyChecking=no \
+          ${{ secrets.FTP_USERNAME }}@${{ secrets.SSH_HOST }} \
+          "mkdir -p ${{ env.REMOTE_PATH }}/dist ${{ env.REMOTE_PATH }}/db ${{ env.REMOTE_PATH }}/tmp"
+
+      # 1) Compiled server -> dist/. --delete here is safe: it is scoped to the
+      #    remote dist/ folder, so stale .js from a previous build are removed.
+      - name: Deploy compiled server (dist/)
+        run: |
+          rsync -avz --delete \
+            -e "ssh -o StrictHostKeyChecking=no" \
+            server/dist/ \
+            ${{ secrets.FTP_USERNAME }}@${{ secrets.SSH_HOST }}:${{ env.REMOTE_PATH }}/dist/
+
+      # 2) SQL / i18n files the server reads at runtime (db.ts loads
+      #    ../db/*.sql relative to dist/). Scoped --delete on db/ only.
+      - name: Deploy db files (db/)
+        run: |
+          rsync -avz --delete \
+            -e "ssh -o StrictHostKeyChecking=no" \
+            server/db/ \
+            ${{ secrets.FTP_USERNAME }}@${{ secrets.SSH_HOST }}:${{ env.REMOTE_PATH }}/db/
+
+      # 3) Root runtime files: Passenger startup shim + manifest for npm install.
+      #    No --delete here, so the remote .env, node_modules and tmp/ are kept.
+      - name: Deploy root files (app.js, package manifests)
+        run: |
+          rsync -avz \
+            -e "ssh -o StrictHostKeyChecking=no" \
+            server/app.js server/package.json server/package-lock.json \
+            ${{ secrets.FTP_USERNAME }}@${{ secrets.SSH_HOST }}:${{ env.REMOTE_PATH }}/
+
+      # 4) Install production deps inside the cPanel Node virtualenv, then
+      #    restart Passenger by touching tmp/restart.txt.
+      - name: Install deps & restart app
+        run: |
+          ssh -o StrictHostKeyChecking=no \
+          ${{ secrets.FTP_USERNAME }}@${{ secrets.SSH_HOST }} \
+          "set -e; \
+           source ~/nodevenv/${{ env.APP_NAME }}/*/bin/activate 2>/dev/null || echo 'WARN: nodevenv activate not found; using system node/npm'; \
+           cd ${{ env.REMOTE_PATH }}; \
+           npm install --omit=dev --no-audit --no-fund; \
+           mkdir -p tmp; \
+           touch tmp/restart.txt; \
+           echo 'Backend deployed and Passenger restart requested.'"
