@@ -5,7 +5,7 @@ decision to keep moving; it still deserves your / NDRI's confirmation.
 
 ---
 
-## A. SOW ↔ mockup contradictions (decided via your Round-1 corrections)
+## A. SOW ↔ mockup contradictions (decided via your Round-1 corrections) 
 
 1. **On-platform payments/escrow for animals — RESOLVED (removed).**
    The mockups (screens 3,4,8) built the portal into livestock money flows: NDRI treasury
