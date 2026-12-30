@@ -49,6 +49,10 @@ export const config = {
   razorpay: {
     keyId: process.env.RAZORPAY_KEY_ID || "",
     keySecret: process.env.RAZORPAY_KEY_SECRET || "",
+    // When no real keys are set the app runs a mock payment flow. OFF by default so a demo
+    // user can't one-click a free Gold membership / subscription; turn on for local testing
+    // with ALLOW_MOCK_PAYMENTS=1. Ignored once real keys are configured (never in production).
+    allowMock: bool(process.env.ALLOW_MOCK_PAYMENTS, false),
     get enabled() {
       return !!(process.env.RAZORPAY_KEY_ID && process.env.RAZORPAY_KEY_SECRET);
     },

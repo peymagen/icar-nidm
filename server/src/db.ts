@@ -154,6 +154,69 @@ export async function initDatabase(): Promise<void> {
       src_hash CHAR(40) NOT NULL, lang CHAR(2) NOT NULL, src TEXT NOT NULL, target TEXT NOT NULL,
       provider VARCHAR(40) NOT NULL DEFAULT 'bhashini', created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
       PRIMARY KEY (src_hash, lang)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
+    // KMS article pages (2026-12-30): a KMS resource can now be a full on-site blog article
+    // (/kms/:slug) with a hero image and body, instead of only an external link. The research-centre
+    // tiles on the homepage link to these articles. All idempotent.
+    "ALTER TABLE kms_resources ADD COLUMN slug VARCHAR(80) NULL AFTER kind",
+    "ALTER TABLE kms_resources ADD UNIQUE INDEX uq_kms_slug (slug)",
+    "ALTER TABLE kms_resources ADD COLUMN body TEXT NULL AFTER description_hi",
+    "ALTER TABLE kms_resources ADD COLUMN body_hi TEXT NULL AFTER body",
+    "ALTER TABLE kms_resources ADD COLUMN image_url VARCHAR(255) NULL AFTER url",
+    // Seed one article per homepage research-centre tile, reusing the tile's own photo. INSERT IGNORE
+    // on the unique slug keeps this from duplicating or clobbering a later admin edit.
+    `INSERT IGNORE INTO kms_resources (kind,slug,title,title_hi,description,description_hi,body,image_url,published_on,sort_order) VALUES
+     ('blog','animal-breeding-research-centre','Animal Breeding Research Centre','पशु प्रजनन अनुसंधान केंद्र',
+      'How ICAR-NDRI improves indigenous dairy breeds through progeny testing, pedigree selection and genomic evaluation.',
+      'आईसीएआर-एनडीआरआई संतति परीक्षण, वंशावली चयन और जीनोमिक मूल्यांकन के माध्यम से देशी डेयरी नस्लों में सुधार कैसे करता है।',
+      'The Animal Breeding Research Centre at ICAR-NDRI leads the genetic improvement of India''s indigenous and crossbred dairy animals. Its programmes raise milk yield, strengthen disease resistance and conserve native germplasm for future generations.\\n\\n## What the centre does\\n\\n- Progeny testing and pedigree selection of Sahiwal, Tharparkar and crossbred cattle\\n- Genomic evaluation and selection of elite bulls for semen production\\n- Conservation of indigenous germplasm through the institute''s nucleus herd\\n- Field recording of milk yield and reproduction to build reliable breeding values\\n\\n## For dairy farmers\\n\\nSemen and breeding advice from the centre help farmers raise the productivity of their herds while keeping native breeds pure. Contact the NDRI Extension Desk to learn how proven NDRI genetics can reach your farm.',
+      '/assets/img/rc-breeding.jpg','2026-06-10',11),
+     ('blog','livestock-research-centre','Livestock Research Centre','पशुधन अनुसंधान केंद्र',
+      'The institute''s working dairy farm — herd management, nutrition trials and clean-milk production under scientific supervision.',
+      'संस्थान का कार्यशील डेयरी फार्म — वैज्ञानिक देखरेख में झुंड प्रबंधन, पोषण परीक्षण और स्वच्छ दुग्ध उत्पादन।',
+      'The Livestock Research Centre is the living laboratory of ICAR-NDRI: a scientifically managed dairy herd where feeding, housing, reproduction and health-care practices are tested before they are recommended to farmers.\\n\\n## What the centre does\\n\\n- Maintains elite herds of cattle and buffaloes under standardised management\\n- Runs feeding and nutrition trials on balanced rations, bypass fat and mineral mixtures\\n- Demonstrates clean-milk production and modern milking-parlour hygiene\\n- Serves as a training ground for farmers, students and dairy entrepreneurs\\n\\n## For dairy farmers\\n\\nPractices proven at the centre — from ration planning to calf rearing — can be applied on your own farm to lift yield and lower costs. Reach out to the NDRI Extension Desk for farm-level guidance.',
+      '/assets/img/rc-livestock.jpg','2026-05-28',12),
+     ('blog','referral-lab','Referral Lab','रेफरल प्रयोगशाला',
+      'Advanced diagnostics for dairy animals — milk quality, disease testing and feed analysis that back NDRI''s certifications.',
+      'डेयरी पशुओं हेतु उन्नत निदान — दूध गुणवत्ता, रोग परीक्षण और आहार विश्लेषण जो एनडीआरआई प्रमाणन का आधार हैं।',
+      'The Referral Lab provides accredited diagnostic services that underpin ICAR-NDRI''s quality assurance and certification work. It is the reference point when a definitive test result is needed.\\n\\n## What the lab does\\n\\n- Milk composition and adulteration testing\\n- Disease diagnosis, including screening for brucellosis and mastitis\\n- Feed and fodder analysis for nutritional quality\\n- Reference testing that supports breed-purity and quality certificates\\n\\n## For dairy farmers\\n\\nReliable diagnostics protect buyers and reward honest sellers. Ask the NDRI Extension Desk how the Referral Lab supports the breed-purity certificate issued on this portal.',
+      '/assets/img/rc-referral.jpg','2026-05-12',13),
+     ('blog','consultancy-lab','Consultancy Lab','परामर्श प्रयोगशाला',
+      'Expert advisory services for dairy entrepreneurs — project planning, technology transfer and start-up support from NDRI.',
+      'डेयरी उद्यमियों हेतु विशेषज्ञ परामर्श — परियोजना योजना, प्रौद्योगिकी हस्तांतरण और स्टार्ट-अप सहायता।',
+      'The Consultancy Lab connects ICAR-NDRI''s scientific expertise with dairy entrepreneurs, cooperatives and industry. It helps turn research into viable, profitable dairy enterprises.\\n\\n## What the lab does\\n\\n- Techno-economic feasibility and project reports for new dairy ventures\\n- Transfer of NDRI technologies and processes to industry\\n- Advisory support for start-ups and farmer-producer organisations\\n- Training and capacity building for dairy entrepreneurs\\n\\n## For dairy entrepreneurs\\n\\nWhether you are planning a new dairy unit or scaling an existing one, the Consultancy Lab can guide you from idea to operation. Contact the NDRI Extension Desk to begin.',
+      '/assets/img/rc-consultancy.jpg','2026-04-22',14)`,
+    // Point the homepage research-centre tiles at their new article pages — only while a tile is still
+    // on the seeded default link ('/about'), so a later admin edit to the link is preserved.
+    "UPDATE research_centres SET link='/kms/animal-breeding-research-centre' WHERE title='Animal Breeding Research Centre' AND link='/about'",
+    "UPDATE research_centres SET link='/kms/livestock-research-centre' WHERE title='Livestock Research Centre' AND link='/about'",
+    "UPDATE research_centres SET link='/kms/referral-lab' WHERE title='Referral Lab' AND link='/about'",
+    "UPDATE research_centres SET link='/kms/consultancy-lab' WHERE title='Consultancy Lab' AND link='/about'",
+    // Drop the retired TRL badge column from the homepage research-centre tiles (2026-12-30).
+    "ALTER TABLE research_centres DROP COLUMN trl",
+    // Listing lifecycle (2026-12-30): seller can mark an animal 'sold' or 'inactive' (paused); both hide
+    // it from public browse and the detail page, like the existing auto 'expired' state. All idempotent.
+    "ALTER TABLE animals MODIFY status ENUM('active','expired','inactive','sold') NOT NULL DEFAULT 'active'",
+    "ALTER TABLE animals ADD COLUMN sold_at TIMESTAMP NULL AFTER status",
+    // Product lifecycle (2026-12-30): supplier/admin can pause a product ('inactive'); it is then hidden
+    // from the store, the categories count and ordering, like a suspended vendor's products. Idempotent.
+    "ALTER TABLE products ADD COLUMN status ENUM('active','inactive') NOT NULL DEFAULT 'active' AFTER stock",
+    // Multiple product photos (2026-12-30): a product can now carry a gallery; products.image_url
+    // keeps mirroring the first/cover photo so cards, checkout and admin thumbnails are unchanged.
+    `CREATE TABLE IF NOT EXISTS product_media (
+      id INT AUTO_INCREMENT PRIMARY KEY, product_id INT NOT NULL,
+      url MEDIUMTEXT NOT NULL, sort_order INT DEFAULT 0,
+      CONSTRAINT fk_pmedia_product FOREIGN KEY (product_id) REFERENCES products(id) ON DELETE CASCADE
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
+    // Demo gallery for the milking machine on databases seeded before product_media existed.
+    // NOT EXISTS keeps it from duplicating on later boots; it adds nothing on a fresh DB (seed.sql does that).
+    `INSERT INTO product_media (product_id, url, sort_order)
+       SELECT p.id, u.url, u.so FROM products p
+       JOIN (SELECT '/assets/img/p-milking-machine.jpg' AS url, 0 AS so
+             UNION ALL SELECT '/assets/img/equip.svg', 1
+             UNION ALL SELECT '/assets/img/p-milk-can.svg', 2) u
+       WHERE p.batch='MM-ELEC-10' AND p.archived_at IS NULL
+         AND NOT EXISTS (SELECT 1 FROM (SELECT product_id FROM product_media) pm WHERE pm.product_id=p.id)`,
+    "UPDATE products SET image_url='/assets/img/p-milking-machine.jpg' WHERE batch='MM-ELEC-10' AND image_url='/assets/img/equip.svg'",
   ]) { try { await db().query(sql); } catch { /* already applied */ } }
 
   const rows = await query<RowDataPacket[]>("SELECT COUNT(*) AS c FROM users");

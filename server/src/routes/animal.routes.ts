@@ -108,8 +108,9 @@ router.get("/mine", requireAuth, requireRole("seller", "admin", "vet"), async (r
   res.json(rows);
 });
 
-/** Single animal detail. */
-router.get("/:id", async (req, res) => {
+/** Single animal detail. A sold/inactive listing is visible only to its owner (or an admin); to anyone
+ *  else it reads as removed, so a shared link to a sold animal no longer exposes it. */
+router.get("/:id", optionalAuth, async (req, res) => {
   const rows = await query<RowDataPacket[]>(
     `SELECT a.*, u.name AS seller_name, u.farm_name, u.reg_id, u.district AS seller_district,
             u.state AS seller_state, u.phone AS seller_phone
@@ -117,7 +118,11 @@ router.get("/:id", async (req, res) => {
     { id: req.params.id }
   );
   if (!rows.length) return res.status(404).json({ error: "Animal not found" });
-  res.json(rows[0]);
+  const a = rows[0];
+  const isOwner = req.user && (req.user.id === a.seller_id || req.user.role === "admin");
+  if ((a.status === "sold" || a.status === "inactive") && !isOwner)
+    return res.status(404).json({ error: "This listing is no longer available", gone: true });
+  res.json(a);
 });
 
 const animalFields = [
@@ -212,6 +217,38 @@ router.post("/:id/renew", requireAuth, requireRole("seller", "admin"), async (re
   );
   if (!r.affectedRows) return res.status(404).json({ error: "Not found or not yours" });
   res.json({ ok: true });
+});
+
+/**
+ * Change a listing's lifecycle state (owner only):
+ *   sold     → mark the animal sold; it leaves public browse and open enquiries are closed
+ *   inactive → pause the listing (hidden, but kept so it can be re-activated)
+ *   active   → (re)activate / re-list for another 15 days (clears any sold mark)
+ */
+router.put("/:id/status", requireAuth, requireRole("seller", "admin"), async (req, res) => {
+  const status = String(req.body.status);
+  if (!["active", "inactive", "sold"].includes(status))
+    return res.status(400).json({ error: "status must be active, inactive or sold" });
+
+  const set =
+    status === "active"
+      ? "status='active', sold_at=NULL, expires_at=DATE_ADD(CURDATE(),INTERVAL 15 DAY)"
+      : status === "sold"
+      ? "status='sold', sold_at=NOW()"
+      : "status='inactive'";
+  const r = await exec(
+    `UPDATE animals SET ${set} WHERE id=:id AND seller_id=:sid AND archived_at IS NULL`,
+    { id: req.params.id, sid: req.user!.id }
+  );
+  if (!r.affectedRows) return res.status(404).json({ error: "Not found or not yours" });
+  // Once sold, pending leads are no longer actionable — close them so neither side keeps chasing.
+  if (status === "sold")
+    await exec(
+      "UPDATE enquiries SET status='closed' WHERE animal_id=:id AND status IN ('new','contacted','answered')",
+      { id: req.params.id }
+    );
+  await dropAnimalSeoCache(req.params.id);
+  res.json({ ok: true, status });
 });
 
 /** Remove a listing from the marketplace. Archived (10-year retention), never deleted; admin can restore. */

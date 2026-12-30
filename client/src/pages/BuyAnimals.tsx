@@ -66,10 +66,12 @@ export default function BuyAnimals() {
     setLoading(true);
     api.get("/animals", { params }).then((r) => { setData(r.data.data); setTotal(r.data.total); }).finally(() => setLoading(false));
   }
-  // Re-query on sort / page / search / quick toggles; the Apply button covers the rest.
-  useEffect(() => { load(); /* eslint-disable-next-line */ }, [sort, page, q, type, pureBreed, yieldBand, stage]);
+  // Checkbox / select / quick-toggle changes apply instantly; range sliders apply on release.
+  useEffect(() => { load(); /* eslint-disable-next-line */ }, [sort, page, q, type, pureBreed, yieldBand, stage, breeds, calvings, state]);
+  // Commit range-slider / numeric changes on release: reset to page 1 (lets the effect reload) or reload in place.
+  function applyNow() { if (page !== 1) setPage(1); else load(); }
 
-  const toggleBreed = (b: string) => setBreeds((x) => (x.includes(b) ? x.filter((v) => v !== b) : [...x, b]));
+  const toggleBreed = (b: string) => { setBreeds((x) => (x.includes(b) ? x.filter((v) => v !== b) : [...x, b])); setPage(1); };
   function reset() {
     setType(""); setBreeds([]); setAgeMin(1); setAgeMax(16); setCalvings(""); setStage(""); setMinPeak("");
     setYieldBand(""); setPureBreed(false); setState(""); setMaxPrice(""); setPage(1); setSp({});
@@ -122,14 +124,14 @@ export default function BuyAnimals() {
 
             <div className="fgroup">
               <div className="t">{T("Age Range")} <small>{ageMin} - {ageMax}  {T("Yrs")}</small></div>
-              <input type="range" min={1} max={16} value={ageMin} onChange={(e) => setAgeMin(Math.min(+e.target.value, ageMax))} aria-label={T("Minimum age")} />
-              <input type="range" min={1} max={16} value={ageMax} onChange={(e) => setAgeMax(Math.max(+e.target.value, ageMin))} aria-label={T("Maximum age")} />
+              <input type="range" min={1} max={16} value={ageMin} onChange={(e) => setAgeMin(Math.min(+e.target.value, ageMax))} onMouseUp={applyNow} onTouchEnd={applyNow} onKeyUp={applyNow} aria-label={T("Minimum age")} />
+              <input type="range" min={1} max={16} value={ageMax} onChange={(e) => setAgeMax(Math.max(+e.target.value, ageMin))} onMouseUp={applyNow} onTouchEnd={applyNow} onKeyUp={applyNow} aria-label={T("Maximum age")} />
               <div className="range-lbls"><span>{T("1 Yr")}</span><span>{T("8 Yrs")}</span><span>{T("16 Yrs")}</span></div>
             </div>
 
             <div className="fgroup">
               <div className="t">{L("calvings")} <span className="hi hi-annot">(ब्यांत)</span></div>
-              <select className="input" value={calvings} onChange={(e) => setCalvings(e.target.value)}>
+              <select className="input" value={calvings} onChange={(e) => { setCalvings(e.target.value); setPage(1); }}>
                 <option value="">{T("Any (1 – 12)")}</option>
                 {Array.from({ length: 12 }, (_, i) => i + 1).map((n) => <option key={n} value={n}>{n}</option>)}
               </select>
@@ -148,7 +150,7 @@ export default function BuyAnimals() {
 
             <div className="fgroup">
               <div className="t">{L("peak_yield")} <small>{T("min L/day")}</small></div>
-              <input className="input" type="number" min={0} value={minPeak} onChange={(e) => setMinPeak(e.target.value)} placeholder="e.g. 18" />
+              <input className="input" type="number" min={0} value={minPeak} onChange={(e) => setMinPeak(e.target.value)} onBlur={applyNow} onKeyDown={(e) => { if (e.key === "Enter") applyNow(); }} placeholder="e.g. 18" />
             </div>
 
             <div className="fgroup">
@@ -171,7 +173,7 @@ export default function BuyAnimals() {
 
             <div className="fgroup">
               <div className="t">{T("State / District")}</div>
-              <select className="input" value={state} onChange={(e) => setState(e.target.value)}>
+              <select className="input" value={state} onChange={(e) => { setState(e.target.value); setPage(1); }}>
                 <option value="">{T("All Northern Dairy Hubs")}</option>
                 {states.map((s) => <option key={s} value={s}>{s} {facets?.states?.[s] ? `(${facets.states[s]})` : ""}</option>)}
               </select>
@@ -179,12 +181,8 @@ export default function BuyAnimals() {
 
             <div className="fgroup">
               <div className="t">{T("Budget Range")} <small>₹{(facets?.minPrice || 30000).toLocaleString("en-IN")} – ₹{Number(maxPrice || priceMax).toLocaleString("en-IN")}</small></div>
-              <input type="range" min={facets?.minPrice || 30000} max={priceMax} step={1000} value={maxPrice || priceMax} onChange={(e) => setMaxPrice(+e.target.value)} aria-label={T("Maximum price")} />
+              <input type="range" min={facets?.minPrice || 30000} max={priceMax} step={1000} value={maxPrice || priceMax} onChange={(e) => setMaxPrice(+e.target.value)} onMouseUp={applyNow} onTouchEnd={applyNow} onKeyUp={applyNow} aria-label={T("Maximum price")} />
               <div className="range-lbls"><span>₹{(facets?.minPrice || 30000).toLocaleString("en-IN")}</span><span>₹{Math.round(((facets?.minPrice || 30000) + priceMax) / 2).toLocaleString("en-IN")}</span><span>₹{priceMax.toLocaleString("en-IN")}+</span></div>
-            </div>
-
-            <div className="fgroup">
-              <button className="btn btn-primary btn-block" onClick={() => { setPage(1); load(); }}><Icon name="check" /> {L("apply_filters")} <span className="hi hi-annot">(लागू करें)</span></button>
             </div>
           </aside>
 

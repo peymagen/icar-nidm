@@ -145,7 +145,10 @@ CREATE TABLE IF NOT EXISTS animals (
   video_url      VARCHAR(255),
   description    TEXT,
   in_deal        TINYINT(1) DEFAULT 0,     -- Express Animal Deal (Gold)
-  status         ENUM('active','expired') NOT NULL DEFAULT 'active',
+  -- active: live & visible · expired: auto after the 15-day validity · inactive: seller paused it · sold: seller marked it sold
+  -- Only 'active' (within expires_at) is shown publicly; expired/inactive/sold are visible to the owner/admin only.
+  status         ENUM('active','expired','inactive','sold') NOT NULL DEFAULT 'active',
+  sold_at        TIMESTAMP NULL,           -- set when the seller marks the animal sold
   expires_at     DATE,                     -- active for 15 days
   archived_at   TIMESTAMP NULL,
   archived_by   INT NULL,
@@ -169,11 +172,22 @@ CREATE TABLE IF NOT EXISTS products (
   rating      DECIMAL(2,1) DEFAULT 0,
   rating_count INT DEFAULT 0,
   stock       INT DEFAULT 0,
+  -- active: listed & orderable · inactive: supplier/admin paused it (hidden from the store, kept for the owner/admin)
+  status      ENUM('active','inactive') NOT NULL DEFAULT 'active',
   batch       VARCHAR(60),
   image_url   MEDIUMTEXT,                 -- hosted URL or uploaded data-URL
   description TEXT,
   created_at  TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
   CONSTRAINT fk_product_supplier FOREIGN KEY (supplier_id) REFERENCES users(id) ON DELETE SET NULL
+) ENGINE=InnoDB;
+
+-- Product gallery (multiple photos; products.image_url mirrors the first/cover photo) ---
+CREATE TABLE IF NOT EXISTS product_media (
+  id          INT AUTO_INCREMENT PRIMARY KEY,
+  product_id  INT NOT NULL,
+  url         MEDIUMTEXT NOT NULL,                 -- data-URL (uploaded) or hosted URL
+  sort_order  INT DEFAULT 0,
+  CONSTRAINT fk_pmedia_product FOREIGN KEY (product_id) REFERENCES products(id) ON DELETE CASCADE
 ) ENGINE=InnoDB;
 
 -- Enquiries (buyer -> seller about an animal) --------------------------------
@@ -326,7 +340,6 @@ CREATE TABLE IF NOT EXISTS research_centres (
   id         INT AUTO_INCREMENT PRIMARY KEY,
   title      VARCHAR(160) NOT NULL,
   title_hi   VARCHAR(160),
-  trl        VARCHAR(12),
   image_url  VARCHAR(255),
   link       VARCHAR(255),
   sort_order INT DEFAULT 0
@@ -386,11 +399,15 @@ CREATE TABLE IF NOT EXISTS static_pages (
 CREATE TABLE IF NOT EXISTS kms_resources (
   id           INT AUTO_INCREMENT PRIMARY KEY,
   kind         ENUM('blog','audio','video','guide') NOT NULL DEFAULT 'blog',
+  slug         VARCHAR(80) UNIQUE,                  -- when set, the resource has its own on-site article page (/kms/:slug)
   title        VARCHAR(200) NOT NULL,
   title_hi     VARCHAR(200),
   description  VARCHAR(500),
   description_hi VARCHAR(500),
-  url          VARCHAR(255),
+  body         TEXT,                                -- full article (## sub-heading, "- " bullet, blank-line paragraphs)
+  body_hi      TEXT,
+  url          VARCHAR(255),                        -- external link (used when there is no on-site article)
+  image_url    VARCHAR(255),                        -- hero image for the article page
   published_on DATE,
   sort_order   INT DEFAULT 0
 ) ENGINE=InnoDB;

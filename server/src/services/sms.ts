@@ -148,6 +148,44 @@ export const smsTemplates = {
     return { kind: "order", lang, vars: { order: orderNo, amount }, text: `${a} ${orderNo} ${b} ${amount} ${c} ${sign(lang)}` };
   },
 
+  async orderSupplier(orderNo: string, total: number, lang: Lang = "en", method: "cod" | "supplier" = "cod"): Promise<Sms> {
+    const amount = "Rs." + total.toLocaleString(lang === "hi" ? "hi-IN" : "en-IN");
+    const [a, b, c] = await trMany(["New order", "worth",
+      method === "supplier" ? "on your store. Collect payment directly as you instruct. Sign in to the supplier dashboard to fulfil it."
+        : "on your store (Cash on Delivery). Sign in to the supplier dashboard to fulfil it."], lang);
+    return { kind: "order_supplier", lang, vars: { order: orderNo, amount }, text: `${a} ${orderNo} ${b} ${amount} ${c} ${sign(lang)}` };
+  },
+
+  async orderStatus(orderNo: string, status: string, lang: Lang = "en"): Promise<Sms> {
+    const label: Record<string, string> = { placed: "Placed", confirmed: "Confirmed", dispatched: "Dispatched", delivered: "Delivered", cancelled: "Cancelled" };
+    const [a, b, st] = await trMany(["Your order", "is now:", label[status] || status], lang);
+    const [c] = await trMany(["Sign in to your dashboard for details."], lang);
+    return { kind: "order_status", lang, vars: { order: orderNo, status: st }, text: `${a} ${orderNo} ${b} ${st}. ${c} ${sign(lang)}` };
+  },
+
+  async enquiryStatus(animal: string, status: string, lang: Lang = "en"): Promise<Sms> {
+    const label: Record<string, string> = { new: "New", contacted: "Contacted", answered: "Answered", closed: "Closed" };
+    const [a, b, st] = await trMany(["Your enquiry on", "is now:", label[status] || status], lang);
+    const [animalHi] = lang === "hi" ? await trMany([animal], lang) : [animal];
+    const [c] = await trMany(["Sign in to your dashboard to view it."], lang);
+    return { kind: "enquiry_status", lang, vars: { animal: animalHi, status: st }, text: `${a} "${animalHi}" ${b} ${st}. ${c} ${sign(lang)}` };
+  },
+
+  async orderStatusSupplier(orderNo: string, status: string, lang: Lang = "en"): Promise<Sms> {
+    const label: Record<string, string> = { placed: "Placed", confirmed: "Confirmed", dispatched: "Dispatched", delivered: "Delivered", cancelled: "Cancelled" };
+    const [a, b, st] = await trMany(["NDRI admin updated order", "to:", label[status] || status], lang);
+    const [c] = await trMany(["Sign in to your supplier dashboard for details."], lang);
+    return { kind: "order_status", lang, vars: { order: orderNo, status: st }, text: `${a} ${orderNo} ${b} ${st}. ${c} ${sign(lang)}` };
+  },
+
+  async enquiryStatusSeller(animal: string, status: string, lang: Lang = "en"): Promise<Sms> {
+    const label: Record<string, string> = { new: "New", contacted: "Contacted", answered: "Answered", closed: "Closed" };
+    const [a, b, st] = await trMany(["NDRI admin updated the enquiry on", "to:", label[status] || status], lang);
+    const [animalHi] = lang === "hi" ? await trMany([animal], lang) : [animal];
+    const [c] = await trMany(["Sign in to your seller dashboard to view it."], lang);
+    return { kind: "enquiry_status", lang, vars: { animal: animalHi, status: st }, text: `${a} "${animalHi}" ${b} ${st}. ${c} ${sign(lang)}` };
+  },
+
   async certIssued(name: string, certNo: string, lang: Lang = "en", grade?: number | null): Promise<Sms> {
     const [a, b] = await trMany(["NDRI Breed Purity Certificate", "has been issued. Certificate No:"], lang);
     const [nameHi] = lang === "hi" ? await trMany([name], lang) : [name];

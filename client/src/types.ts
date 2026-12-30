@@ -83,7 +83,8 @@ export interface Animal {
   video_url?: string;
   description?: string;
   in_deal: number;
-  status: "active" | "expired";
+  status: "active" | "expired" | "inactive" | "sold";
+  sold_at?: string | null;
   expires_at?: string;
   created_at?: string;
   seller_name?: string;
@@ -108,6 +109,7 @@ export interface Product {
   rating: number;
   rating_count: number;
   stock: number;
+  status?: "active" | "inactive";
   batch?: string;
   image_url?: string;
   description?: string;
@@ -126,11 +128,11 @@ export interface Category {
 
 export interface Breed { id: number; name: string; name_hi?: string; animal_type: "cow" | "buffalo" | "heifer"; count: number }
 export interface Region { id: number; state: string; state_hi?: string; district?: string }
-export interface ResearchCentre { id: number; title: string; title_hi?: string; trl?: string; image_url?: string; link?: string }
+export interface ResearchCentre { id: number; title: string; title_hi?: string; image_url?: string; link?: string }
 export interface Update { id: number; text: string; text_hi?: string; posted_on: string }
 export interface Faq { id: number; question: string; question_hi?: string; answer: string; answer_hi?: string }
 export interface StaticPageRow { slug: string; title: string; title_hi?: string; body: string; body_hi?: string; updated_at?: string }
-export interface KmsResource { id: number; kind: "blog" | "audio" | "video" | "guide"; title: string; title_hi?: string; description?: string; description_hi?: string; url?: string; published_on?: string; sort_order?: number }
+export interface KmsResource { id: number; kind: "blog" | "audio" | "video" | "guide"; slug?: string; title: string; title_hi?: string; description?: string; description_hi?: string; body?: string; body_hi?: string; url?: string; image_url?: string; published_on?: string; sort_order?: number }
 
 export interface Facets {
   types: Record<string, number>;
@@ -216,5 +218,6 @@ export interface Order {
   status: "placed" | "confirmed" | "dispatched" | "delivered" | "cancelled";
   created_at: string;
   gps_lat?: number | null; gps_lon?: number | null; has_photo?: number;
+  buyer_name?: string | null;
   items: { id: number; product_id: number; name: string; qty: number; price: number }[];
 }

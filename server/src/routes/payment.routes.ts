@@ -4,6 +4,7 @@ import { RowDataPacket } from "mysql2";
 import { requireAuth } from "../middleware/auth";
 import { createOrder, verifySignature } from "../services/razorpay";
 import { goldTerms, grantGold } from "../utils/membership";
+import { config } from "../config";
 
 const router = Router();
 
@@ -31,6 +32,11 @@ async function vendorPlanPrice(userId: number): Promise<number | undefined> {
 
 /** Create a payment order for a given purpose + reference id. */
 router.post("/order", requireAuth, async (req, res) => {
+  // No real gateway and mock payments not explicitly enabled: refuse up front with a clear
+  // message, so nobody silently activates a paid feature for free (see ALLOW_MOCK_PAYMENTS).
+  if (!config.razorpay.enabled && !config.razorpay.allowMock)
+    return res.status(503).json({ error: "Online payments are not available on this environment." });
+
   const { purpose, refId } = req.body as { purpose: string; refId?: number };
   const amount = purpose === "vendor_subscription"
     ? await vendorPlanPrice(req.user!.id)
@@ -75,7 +81,6 @@ router.post("/verify", requireAuth, async (req, res) => {
 
 /** Public config so the client knows whether a real gateway is active. */
 router.get("/config", async (_req, res) => {
-  const { config } = require("../config");
   res.json({ razorpayEnabled: config.razorpay.enabled, keyId: config.razorpay.keyId || null, prices: await prices(), gold: await goldTerms() });
 });
 

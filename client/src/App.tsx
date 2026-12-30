@@ -7,12 +7,14 @@ import Home from "./pages/Home";
 import BuyAnimals from "./pages/BuyAnimals";
 import AnimalDetail from "./pages/AnimalDetail";
 import Inputs from "./pages/Inputs";
+import ProductDetail from "./pages/ProductDetail";
 import Checkout from "./pages/Checkout";
 import Login from "./pages/Login";
 import Register from "./pages/Register";
 import VendorRegister from "./pages/VendorRegister";
 import VendorDashboard from "./pages/VendorDashboard";
 import VendorProducts from "./pages/VendorProducts";
+import VendorOrders from "./pages/VendorOrders";
 import BuyerDashboard from "./pages/BuyerDashboard";
 import SellerDashboard from "./pages/SellerDashboard";
 import SellerListings from "./pages/SellerListings";
@@ -22,7 +24,9 @@ import CertificateApply from "./pages/CertificateApply";
 import CertificateView from "./pages/CertificateView";
 import Subscription from "./pages/Subscription";
 import Admin from "./pages/Admin";
+import AdminUserDetail from "./pages/AdminUserDetail";
 import About from "./pages/About";
+import KmsArticle from "./pages/KmsArticle";
 import StaticPage from "./pages/StaticPage";
 import Contact from "./pages/Contact";
 import Faq from "./pages/Faq";
@@ -59,6 +63,7 @@ export default function App() {
       <Route path="/buy-animals" element={<BuyAnimals />} />
       <Route path="/animals/:id" element={<AnimalDetail />} />
       <Route path="/inputs" element={<Inputs />} />
+      <Route path="/inputs/:id" element={<ProductDetail />} />
       <Route path="/checkout" element={<Protected><Checkout /></Protected>} />
       <Route path="/login" element={<Login />} />
       <Route path="/register" element={<Register />} />
@@ -78,9 +83,11 @@ export default function App() {
       <Route path="/seller/listings/new" element={<Protected roles={SELLER}><ListingForm /></Protected>} />
       <Route path="/seller/listings/:id/edit" element={<Protected roles={SELLER}><ListingForm /></Protected>} />
       <Route path="/vendor" element={<Protected roles={["supplier", "admin"]}><VendorDashboard /></Protected>} />
+      <Route path="/vendor/orders" element={<Protected roles={["supplier", "admin"]}><VendorOrders /></Protected>} />
       <Route path="/vendor/products" element={<Protected roles={["supplier", "admin"]}><VendorProducts /></Protected>} />
       <Route path="/subscription" element={<Protected><Subscription /></Protected>} />
       <Route path={ADMIN_PATH} element={<Protected roles={["admin"]}><Admin /></Protected>} />
+      <Route path={`${ADMIN_PATH}/users/:id`} element={<Protected roles={["admin"]}><AdminUserDetail /></Protected>} />
 
       <Route path="/certification" element={<Certificates />} />
       <Route path="/certification/apply" element={<Protected roles={["seller", "admin"]}><CertificateApply /></Protected>} />
@@ -88,6 +95,7 @@ export default function App() {
 
       {/* Knowledge Management + information + policy pages (SOW); content served from the CMS tables */}
       <Route path="/kms" element={<About kms />} />
+      <Route path="/kms/:slug" element={<KmsArticle />} />
       <Route path="/about" element={<About />} />
       <Route path="/about-ndri" element={<StaticPage slug="about-ndri" />} />
       <Route path="/director-message" element={<StaticPage slug="director-message" />} />

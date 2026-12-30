@@ -1,14 +1,14 @@
 import { useEffect, useState } from "react";
-import { Navigate, useSearchParams } from "react-router-dom";
-import { Page, Crumb, StatusChip, StatCard, Tabs, money, fmtDate } from "../components/Layout";
+import { Navigate, useNavigate, useSearchParams } from "react-router-dom";
+import { Page, Crumb, StatusChip, StatCard, money, fmtDate } from "../components/Layout";
 import Icon from "../components/Icon";
-import { api } from "../api/client";
+import { api, ADMIN_PATH } from "../api/client";
 import { useAuth } from "../auth";
 import { useContent, T, mtConfigured } from "../content";
-import { Certificate, Faq, KmsResource, ResearchCentre, StaticPageRow } from "../types";
+import { Certificate, Faq, KmsResource, ResearchCentre, StaticPageRow, Order, Enquiry, Animal, Product } from "../types";
 import { STATUS_LABEL, statusTone } from "./Certificates";
 
-type Tab = "users" | "vendors" | "certs" | "updates" | "content" | "i18n" | "centres" | "kms" | "faqs" | "pages" | "archive";
+type Tab = "users" | "vendors" | "animals" | "products" | "certs" | "orders" | "enquiries" | "updates" | "content" | "i18n" | "centres" | "kms" | "faqs" | "pages" | "archive";
 interface ArchivedRow { table: string; id: number; label: string; sub: string | null; archived_at: string; archived_by_name: string | null }
 interface JobInfo { last: { at: string; ms: number; expired: number; purged: Record<string, number>; trigger: string } | null; interval_minutes: number; retention_years: number }
 const PAGE_SLUGS = ["about", "about-ndri", "director-message", "help", "privacy", "terms", "copyright", "hyperlinking", "accessibility", "disclaimer"];
@@ -16,8 +16,10 @@ const PAGE_SLUGS = ["about", "about-ndri", "director-message", "help", "privacy"
 export default function Admin() {
   const { user, loading } = useAuth();
   const { reload, pick, lang, M } = useContent();
+  const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
-  const TABS: Tab[] = ["users", "vendors", "certs", "updates", "content", "i18n", "centres", "kms", "faqs", "pages", "archive"];
+  const viewUser = (id: number) => navigate(`${ADMIN_PATH}/users/${id}`);
+  const TABS: Tab[] = ["users", "vendors", "animals", "products", "certs", "orders", "enquiries", "updates", "content", "i18n", "centres", "kms", "faqs", "pages", "archive"];
   const tab: Tab = TABS.includes(params.get("tab") as Tab) ? (params.get("tab") as Tab) : "users";
   const setTab = (v: Tab) => setParams(v === "users" ? {} : { tab: v }, { replace: true });
   const [stats, setStats] = useState<any>(null);
@@ -25,15 +27,19 @@ export default function Admin() {
   const [vendors, setVendors] = useState<any[]>([]);
   const [certs, setCerts] = useState<Certificate[]>([]);
   const [grades, setGrades] = useState<Record<number, number>>({});
+  const [orders, setOrders] = useState<(Order & { buyer_name?: string; item_count?: number })[]>([]);
+  const [enquiries, setEnquiries] = useState<Enquiry[]>([]);
+  const [animals, setAnimals] = useState<Animal[]>([]);
+  const [products, setProducts] = useState<(Product & { supplier_name?: string; farm_name?: string; company_name?: string; vendor_status?: string; subscription_status?: string })[]>([]);
   const [updates, setUpdates] = useState<any[]>([]);
   const [nu, setNu] = useState({ text: "", text_hi: "", posted_on: "" });
   const [content, setContent] = useState<Record<string, { v: string; v_hi?: string }>>({});
   const [cq, setCq] = useState("");
   const [dirty, setDirty] = useState<Record<string, { v: string; v_hi: string }>>({});
   const [centres, setCentres] = useState<ResearchCentre[]>([]);
-  const [nc, setNc] = useState({ title: "", title_hi: "", trl: "", image_url: "", link: "" });
+  const [nc, setNc] = useState({ title: "", title_hi: "", image_url: "", link: "" });
   const [kmsRes, setKmsRes] = useState<KmsResource[]>([]);
-  const emptyKms = { kind: "blog", title: "", title_hi: "", description: "", description_hi: "", url: "", published_on: "" };
+  const emptyKms = { kind: "blog", slug: "", title: "", title_hi: "", description: "", description_hi: "", body: "", image_url: "", url: "", published_on: "" };
   const [nk, setNk] = useState<Record<string, string>>(emptyKms);
   const [faqs, setFaqs] = useState<Faq[]>([]);
   const [nf, setNf] = useState({ question: "", question_hi: "", answer: "", answer_hi: "" });
@@ -54,6 +60,10 @@ export default function Admin() {
     api.get("/admin/users").then((r) => setUsers(r.data));
     api.get("/admin/vendors").then((r) => setVendors(r.data));
     api.get("/admin/certificates").then((r) => setCerts(r.data));
+    api.get("/admin/orders").then((r) => setOrders(r.data));
+    api.get("/admin/enquiries").then((r) => setEnquiries(r.data));
+    api.get("/admin/animals").then((r) => setAnimals(r.data));
+    api.get("/admin/products").then((r) => setProducts(r.data));
     api.get("/updates").then((r) => setUpdates(r.data));
     api.get("/admin/content").then((r) => setContent(r.data));
     api.get("/research-centres").then((r) => setCentres(r.data));
@@ -78,11 +88,17 @@ export default function Admin() {
   const setVendorStatus = async (id: number, status: string) => { await api.put(`/admin/vendors/${id}/status`, { status }); loadAll(); flash(status === "suspended" ? T("Vendor suspended") : T("Vendor re-activated")); };
   const delVendor = async (id: number) => { if (confirm(T("Remove this vendor? Their store and supplier account will be deactivated and archived."))) { await api.delete(`/admin/vendors/${id}`); loadAll(); } };
   const advance = async (id: number, status: string, grade?: number) => { await api.put(`/certificates/${id}/status`, { status, grade }); loadAll(); flash(status === "issued" ? T("Certificate issued") : status === "rejected" ? T("Application rejected") : T("Status updated")); };
+  const setOrderStatus = async (id: number, status: string) => { await api.put(`/admin/orders/${id}/status`, { status }); loadAll(); flash(T("Order status updated")); };
+  const setEnquiryStatus = async (id: number, status: string) => { await api.put(`/admin/enquiries/${id}/status`, { status }); loadAll(); flash(T("Enquiry status updated")); };
+  const setAnimalStatus = async (id: number, status: string) => { await api.put(`/admin/animals/${id}/status`, { status }); loadAll(); flash(T("Listing status updated")); };
+  const delAnimal = async (id: number) => { if (confirm(T("Remove this listing? It will be archived (restorable) and hidden from the marketplace."))) { await api.delete(`/admin/animals/${id}`); loadAll(); } };
+  const delProduct = async (id: number) => { if (confirm(T("Remove this product? It will be archived (restorable) and hidden from the store."))) { await api.delete(`/admin/products/${id}`); loadAll(); } };
+  const setProductStatus = async (id: number, status: string) => { await api.put(`/admin/products/${id}/status`, { status }); loadAll(); flash(T("Product status updated")); };
   const addUpdate = async (e: React.FormEvent) => { e.preventDefault(); await api.post("/admin/updates", nu); setNu({ text: "", text_hi: "", posted_on: "" }); loadAll(); };
   const delUpdate = async (id: number) => { await api.delete(`/admin/updates/${id}`); loadAll(); };
   const saveContent = async (k: string) => { const d = dirty[k]; if (!d) return; await api.put(`/admin/content/${encodeURIComponent(k)}`, d); setDirty((s) => { const n = { ...s }; delete n[k]; return n; }); loadAll(); reload(); flash(`${T("Saved")} ${k}`); };
   const saveAllContent = async () => { for (const k of Object.keys(dirty)) await api.put(`/admin/content/${encodeURIComponent(k)}`, dirty[k]); setDirty({}); loadAll(); reload(); flash(T("All content saved")); };
-  const addCentre = async (e: React.FormEvent) => { e.preventDefault(); await api.post("/admin/research-centres", nc); setNc({ title: "", title_hi: "", trl: "", image_url: "", link: "" }); loadAll(); };
+  const addCentre = async (e: React.FormEvent) => { e.preventDefault(); await api.post("/admin/research-centres", nc); setNc({ title: "", title_hi: "", image_url: "", link: "" }); loadAll(); };
   const delCentre = async (id: number) => { if (confirm(T("Remove this tile?"))) { await api.delete(`/admin/research-centres/${id}`); loadAll(); } };
   const addKms = async (e: React.FormEvent) => { e.preventDefault(); await api.post("/admin/kms", nk); setNk(emptyKms); loadAll(); reload(); };
   const delKms = async (id: number) => { if (confirm(T("Remove this resource?"))) { await api.delete(`/admin/kms/${id}`); loadAll(); } };
@@ -122,30 +138,82 @@ export default function Admin() {
   const val = (k: string, f: "v" | "v_hi") => (dirty[k] ? dirty[k][f] : (content[k]?.[f] ?? "")) as string;
   const edit = (k: string, f: "v" | "v_hi", x: string) => setDirty((s) => ({ ...s, [k]: { v: s[k]?.v ?? content[k]?.v ?? "", v_hi: s[k]?.v_hi ?? content[k]?.v_hi ?? "", [f]: x } }));
 
+  const NAV: { v: Tab; l: string; icon: string; n?: number }[] = [
+    { v: "users", l: "Users (RBAC)", icon: "users", n: users.length },
+    { v: "vendors", l: "Vendors", icon: "building", n: vendors.length },
+    { v: "animals", l: "Animals", icon: "cow", n: animals.length },
+    { v: "products", l: "Products", icon: "box", n: products.length },
+    { v: "certs", l: "Certificate Approvals", icon: "file-check", n: certs.filter((c) => !["issued", "rejected"].includes(c.status)).length },
+    { v: "orders", l: "Orders", icon: "package", n: orders.length },
+    { v: "enquiries", l: "Enquiries", icon: "message", n: enquiries.length },
+    { v: "updates", l: "Latest Updates", icon: "megaphone", n: updates.length },
+    { v: "i18n", l: "Translations", icon: "globe", n: Object.keys(tr).length },
+    { v: "content", l: "Site Content", icon: "layout", n: Object.keys(content).length },
+    { v: "centres", l: "Research Tiles", icon: "grid", n: centres.length },
+    { v: "kms", l: "KMS Resources", icon: "bookmark", n: kmsRes.length },
+    { v: "faqs", l: "FAQs", icon: "info", n: faqs.length },
+    { v: "pages", l: "Static Pages", icon: "file-text" },
+    { v: "archive", l: "Archive", icon: "box", n: archive.items.length },
+  ];
+  const statClick: Record<string, () => void> = {
+    users: () => setTab("users"),
+    vendors: () => setTab("vendors"),
+    certificates: () => setTab("certs"),
+    animals: () => setTab("animals"),
+    products: () => setTab("products"),
+    orders: () => setTab("orders"),
+    enquiries: () => setTab("enquiries"),
+  };
+
   return (
     <Page>
       <Crumb items={[{ label: "Admin Console" }]} status={<StatusChip icon="lock">{T("Role: Administrator")}</StatusChip>} />
       <div className="container sec">
         <div className="row between center wrap gap10 mb14"><div><h1 className="title-xl" style={{ fontSize: 28 }}>{T("Admin Console")} <span className="hi hi-annot" style={{ fontSize: 18, fontWeight: 600 }}>(प्रशासन)</span></h1><div className="muted">{T("Users & roles, certificate approvals, and all portal content (CMS).")}</div></div>{saved && <span className="tag tag-green"><Icon name="check" /> {saved}</span>}</div>
         <div className="grid g4 mb14">
-          {stats && Object.entries(stats).map(([k, v]) => <StatCard key={k} label={T(k.replace(/_/g, " "))} value={String(v)} icon={k.includes("vendor") ? "building" : k.includes("user") ? "users" : k.includes("animal") ? "cow" : k.includes("cert") ? "file-check" : k.includes("order") ? "package" : "activity"} />)}
+          {stats && Object.entries(stats).map(([k, v]) => <StatCard key={k} label={T(k.replace(/_/g, " "))} value={String(v)} icon={k.includes("vendor") ? "building" : k.includes("user") ? "users" : k.includes("animal") ? "cow" : k.includes("cert") ? "file-check" : k.includes("order") ? "package" : "activity"} onClick={statClick[k]} />)}
         </div>
-        <div className="mb14">
-          <Tabs value={tab} onChange={setTab} items={[{ v: "users", l: "Users (RBAC)", n: users.length }, { v: "vendors", l: "Vendors", n: vendors.length }, { v: "certs", l: "Certificate Approvals", n: certs.filter((c) => !["issued", "rejected"].includes(c.status)).length }, { v: "updates", l: "Latest Updates", n: updates.length }, { v: "i18n", l: "Translations", n: Object.keys(tr).length }, { v: "content", l: "Site Content", n: Object.keys(content).length }, { v: "centres", l: "Research Tiles", n: centres.length }, { v: "kms", l: "KMS Resources", n: kmsRes.length }, { v: "faqs", l: "FAQs", n: faqs.length }, { v: "pages", l: "Static Pages" }, { v: "archive", l: "Archive", n: archive.items.length }]} />
-        </div>
+        <div className="ws">
+          <aside className="side">
+            <div className="card">
+              <div className="me">
+                <span className="ic-sq"><Icon name="shield" /></span>
+                <div className="flex1">
+                  <div className="nm">{user.name} <Icon name="badge-check" /></div>
+                  <div className="rg">{T("Administrator")}</div>
+                </div>
+              </div>
+            </div>
+            <div className="card">
+              <ul className="sidenav">
+                {NAV.map((n) => (
+                  <li key={n.v}>
+                    <button type="button" className={tab === n.v ? "active" : ""} onClick={() => setTab(n.v)}>
+                      <span className="l"><Icon name={n.icon} /><span>{T(n.l)}</span></span>
+                      {n.n != null && <span className="pill-count">{n.n}</span>}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </aside>
+          <section className="col" style={{ gap: 18 }}>
 
         {tab === "users" && (
           <div className="card"><div style={{ overflowX: "auto" }}><table className="tbl hover">
             <thead><tr><th>{T("Name")}</th><th>{T("Contact")}</th><th>{T("Location")}</th><th>{T("Role")}</th><th>{T("Membership")}</th><th>{T("Points")}</th><th></th></tr></thead>
             <tbody>{users.map((u) => (
               <tr key={u.id}>
-                <td><b>{u.name}</b><div className="xs muted">{u.farm_name} · {u.reg_id}</div></td>
+                <td><button type="button" className="link-btn" onClick={() => viewUser(u.id)} title={T("View this user's animals, products, enquiries & orders")}><b>{u.name}</b></button><div className="xs muted">{u.farm_name} · {u.reg_id}</div></td>
                 <td className="small">{u.email}<div className="xs muted">{u.phone}</div></td>
                 <td className="small">{T(u.district)}, {T(u.state)}</td>
                 <td><select className="input" value={u.role} onChange={(e) => setRole(u.id, e.target.value)} style={{ padding: "4px 8px" }}>{["buyer", "seller", "vet", "supplier", "admin"].map((r) => <option key={r} value={r}>{T(r)}</option>)}</select></td>
                 <td><span className={`tag ${u.membership === "gold" ? "tag-gold" : "tag-grey"}`}>{T(u.membership)}</span></td>
                 <td>{u.points}</td>
-                <td><button className="btn btn-danger btn-xs" onClick={() => delUser(u.id)} disabled={u.id === user.id}><Icon name="trash" /></button></td>
+                <td><div className="row gap6" style={{ justifyContent: "flex-end" }}>
+                  <button className="btn btn-line btn-xs" onClick={() => viewUser(u.id)} title={T("View details")}><Icon name="eye" /></button>
+                  <button className="btn btn-danger btn-xs" onClick={() => delUser(u.id)} disabled={u.id === user.id}><Icon name="trash" /></button>
+                </div></td>
               </tr>))}</tbody></table></div></div>
         )}
 
@@ -159,7 +227,7 @@ export default function Admin() {
                 const subTone = v.subscription_status === "active" ? "tag-green" : v.subscription_status === "expired" ? "tag-grey" : "tag-orange";
                 return (
                   <tr key={v.id} style={v.status === "suspended" ? { opacity: 0.6 } : undefined}>
-                    <td><b>{v.company_name || "—"}</b>{v.gstin && <div className="xs muted mono">GSTIN {v.gstin}</div>}</td>
+                    <td><button type="button" className="link-btn" onClick={() => viewUser(v.user_id)} title={T("View this vendor's products, orders & enquiries")}><b>{v.company_name || "—"}</b></button>{v.gstin && <div className="xs muted mono">GSTIN {v.gstin}</div>}</td>
                     <td className="small">{v.director_name}<div className="xs muted">{v.phone}{v.email ? ` · ${v.email}` : ""}</div></td>
                     <td className="small">{T(catL[v.category] || v.category)}</td>
                     <td className="small">{v.plan_name || v.plan || "—"}{v.plan_price ? <div className="xs muted">{money(v.plan_price)}</div> : null}</td>
@@ -167,11 +235,62 @@ export default function Admin() {
                     <td className="tar">{v.product_count}</td>
                     <td><span className={`tag ${v.status === "active" ? "tag-blue" : "tag-red"}`}>{T(v.status)}</span></td>
                     <td className="tar"><div className="row gap6" style={{ justifyContent: "flex-end" }}>
+                      <button className="btn btn-line btn-xs" onClick={() => viewUser(v.user_id)} title={T("View details")}><Icon name="eye" /></button>
                       {v.status === "active"
                         ? <button className="btn btn-line btn-xs" onClick={() => setVendorStatus(v.id, "suspended")} title={T("Suspend — hides their products")}><Icon name="pause" /> {T("Suspend")}</button>
                         : <button className="btn btn-green btn-xs" onClick={() => setVendorStatus(v.id, "active")}><Icon name="check" /> {T("Activate")}</button>}
                       <button className="btn btn-danger btn-xs" onClick={() => delVendor(v.id)} title={T("Remove vendor")}><Icon name="trash" /></button>
                     </div></td>
+                  </tr>);
+              })}
+            </tbody></table></div></div>
+        )}
+
+        {tab === "animals" && (
+          <div className="card"><div style={{ overflowX: "auto" }}><table className="tbl hover">
+            <thead><tr><th>{T("Listing")}</th><th>{T("Seller")}</th><th className="tar">{T("Price")}</th><th className="tar">{T("Enquiries")}</th><th>{T("Status")}</th><th>{T("Listed")}</th><th className="tar">{T("Actions")}</th></tr></thead>
+            <tbody>
+              {animals.length === 0 && <tr><td colSpan={7} className="muted tac" style={{ padding: 30 }}>{T("No listings yet.")}</td></tr>}
+              {animals.map((a) => {
+                const tone = a.status === "active" ? "tag-green" : a.status === "sold" ? "tag-blue" : a.status === "inactive" ? "tag-orange" : "tag-grey";
+                const opts = ["active", "inactive", "sold"];
+                if (!opts.includes(a.status)) opts.unshift(a.status);
+                return (
+                  <tr key={a.id}>
+                    <td><b>{pick(a, "title")}</b>{a.in_deal ? <span className="tag tag-gold" style={{ marginLeft: 6 }}><Icon name="award" size={11} /> {T("Deal")}</span> : null}<div className="xs muted">{T(a.breed)} · {T(a.animal_type)}{a.ear_tag ? ` · #${a.ear_tag}` : ""}</div></td>
+                    <td className="small">{a.farm_name || a.seller_name || "—"}<div className="xs muted">{[a.district, a.state].filter(Boolean).map((x) => T(x as string)).join(", ")}</div></td>
+                    <td className="tar">{money(a.price)}</td>
+                    <td className="tar">{a.enquiry_count ?? 0}</td>
+                    <td><select className={`input tag-select ${tone}`} value={a.status} onChange={(e) => setAnimalStatus(a.id, e.target.value)} style={{ padding: "4px 8px", width: 120 }}>{opts.map((s) => <option key={s} value={s}>{T(s)}</option>)}</select></td>
+                    <td className="small">{a.created_at ? fmtDate(a.created_at) : "—"}</td>
+                    <td className="tar"><div className="row gap6" style={{ justifyContent: "flex-end" }}>
+                      <a href={`/animals/${a.id}`} target="_blank" rel="noreferrer" className="btn btn-line btn-xs" title={T("View listing")}><Icon name="eye" /></a>
+                      <button className="btn btn-danger btn-xs" onClick={() => delAnimal(a.id)} title={T("Remove listing")}><Icon name="trash" /></button>
+                    </div></td>
+                  </tr>);
+              })}
+            </tbody></table></div></div>
+        )}
+
+        {tab === "products" && (
+          <div className="card"><div style={{ overflowX: "auto" }}><table className="tbl hover">
+            <thead><tr><th>{T("Product")}</th><th>{T("Supplier")}</th><th className="tar">{T("Price")}</th><th className="tar">{T("Stock")}</th><th>{T("Status")}</th><th className="tar">{T("Actions")}</th></tr></thead>
+            <tbody>
+              {products.length === 0 && <tr><td colSpan={6} className="muted tac" style={{ padding: 30 }}>{T("No products yet.")}</td></tr>}
+              {products.map((p) => {
+                const catL: Record<string, string> = { feed: "Animal Feed", veterinary: "Veterinary", equipment: "Equipment", other: "Others" };
+                const st = p.status || "active";
+                const tone = st === "inactive" ? "tag-orange" : "tag-green";
+                // even when 'active', a product can still be hidden from the store by a vendor suspension or zero stock
+                const note = p.vendor_status === "suspended" ? "Hidden — vendor suspended" : (p.stock ?? 0) <= 0 ? "Out of stock" : "";
+                return (
+                  <tr key={p.id}>
+                    <td><div className="row center gap8">{p.image_url ? <img src={p.image_url} alt="" style={{ width: 38, height: 38, objectFit: "cover", borderRadius: 6 }} /> : null}<div><b>{pick(p, "name")}</b><div className="xs muted">{p.brand ? `${p.brand} · ` : ""}{T(catL[p.category] || p.category)}</div></div></div></td>
+                    <td className="small">{p.company_name || p.farm_name || p.supplier_name || T("NDRI Catalogue")}</td>
+                    <td className="tar">{money(p.price)}{p.mrp && p.mrp > p.price ? <div className="xs muted" style={{ textDecoration: "line-through" }}>{money(p.mrp)}</div> : null}</td>
+                    <td className="tar">{p.stock ?? 0}{p.unit ? <span className="xs muted"> {p.unit}</span> : null}</td>
+                    <td><select className={`input tag-select ${tone}`} value={st} onChange={(e) => setProductStatus(p.id, e.target.value)} style={{ padding: "4px 8px", width: 120 }}>{["active", "inactive"].map((s) => <option key={s} value={s}>{T(s)}</option>)}</select>{note && st === "active" && <div className="xs muted mt6">{T(note)}</div>}</td>
+                    <td className="tar"><button className="btn btn-danger btn-xs" onClick={() => delProduct(p.id)} title={T("Remove product")}><Icon name="trash" /></button></td>
                   </tr>);
               })}
             </tbody></table></div></div>
@@ -202,6 +321,48 @@ export default function Admin() {
                   {c.status === "applied" && <span className="xs muted">{T("Awaiting fee")}</span>}
                 </div></td>
               </tr>);})}</tbody></table></div></div>
+        )}
+
+        {tab === "orders" && (
+          <div className="card"><div style={{ overflowX: "auto" }}><table className="tbl hover">
+            <thead><tr><th>{T("Order")}</th><th>{T("Buyer")}</th><th>{T("Supplier")}</th><th className="tar">{T("Items")}</th><th className="tar">{T("Total")}</th><th>{T("Payment")}</th><th>{T("Status")}</th><th>{T("Placed")}</th></tr></thead>
+            <tbody>
+              {orders.length === 0 && <tr><td colSpan={8} className="muted tac" style={{ padding: 30 }}>{T("No orders placed yet.")}</td></tr>}
+              {orders.map((o) => {
+                const tone = o.status === "delivered" ? "tag-green" : o.status === "cancelled" ? "tag-red" : o.status === "placed" ? "tag-orange" : "tag-blue";
+                return (
+                  <tr key={o.id}>
+                    <td><b>{o.order_no}</b></td>
+                    <td className="small">{o.buyer_name || "—"}{o.phone && <div className="xs muted">{o.phone}</div>}</td>
+                    <td className="small">{o.supplier || "—"}</td>
+                    <td className="tar">{o.item_count ?? 0}</td>
+                    <td className="tar">{money(o.total)}</td>
+                    <td><span className="tag tag-grey">{T(o.payment_method === "supplier" ? "Pay supplier" : "COD")}</span></td>
+                    <td><select className={`input tag-select ${tone}`} value={o.status} onChange={(ev) => setOrderStatus(o.id, ev.target.value)} style={{ padding: "4px 8px", width: 130 }}>{["placed", "confirmed", "dispatched", "delivered", "cancelled"].map((s) => <option key={s} value={s}>{T(s)}</option>)}</select></td>
+                    <td className="small">{fmtDate(o.created_at)}</td>
+                  </tr>);
+              })}
+            </tbody></table></div></div>
+        )}
+
+        {tab === "enquiries" && (
+          <div className="card"><div style={{ overflowX: "auto" }}><table className="tbl hover">
+            <thead><tr><th>{T("Animal")}</th><th>{T("Buyer")}</th><th>{T("Seller")}</th><th>{T("Message / Offer")}</th><th>{T("Status")}</th><th>{T("Date")}</th></tr></thead>
+            <tbody>
+              {enquiries.length === 0 && <tr><td colSpan={6} className="muted tac" style={{ padding: 30 }}>{T("No enquiries yet.")}</td></tr>}
+              {enquiries.map((e) => {
+                const tone = e.status === "closed" ? "tag-grey" : e.status === "answered" ? "tag-green" : e.status === "contacted" ? "tag-blue" : "tag-orange";
+                return (
+                  <tr key={e.id}>
+                    <td><b>{M(e.animal_title)}</b>{e.ear_tag && <div className="xs muted">#{e.ear_tag}</div>}</td>
+                    <td className="small">{e.buyer_name || "—"}<div className="xs muted">{[e.buyer_phone, [e.buyer_district, e.buyer_state].filter(Boolean).map((x) => T(x as string)).join(", ")].filter(Boolean).join(" · ")}</div></td>
+                    <td className="small">{e.seller_name || "—"}{e.farm_name && <div className="xs muted">{e.farm_name}</div>}</td>
+                    <td className="small" style={{ maxWidth: 320 }}>{e.message || <span className="muted">—</span>}{e.offer_price ? <div className="xs b">{T("Offer")}: {money(e.offer_price)}</div> : null}</td>
+                    <td><select className={`input tag-select ${tone}`} value={e.status} onChange={(ev) => setEnquiryStatus(e.id, ev.target.value)} style={{ padding: "4px 8px", width: 120 }}>{["new", "contacted", "answered", "closed"].map((s) => <option key={s} value={s}>{T(s)}</option>)}</select></td>
+                    <td className="small">{fmtDate(e.created_at)}</td>
+                  </tr>);
+              })}
+            </tbody></table></div></div>
         )}
 
         {tab === "updates" && (
@@ -275,10 +436,10 @@ export default function Admin() {
         {tab === "centres" && (
           <div className="grid g2">
             <form className="card pad" onSubmit={addCentre}><h3>{T("Add Research Tile (Home)")}</h3>
-              {[["title", "Title (English)"], ["title_hi", "Title (हिन्दी)"], ["trl", "Kicker / TRL label"], ["image_url", "Image URL (/assets/img/…)"], ["link", "Link"]].map(([k, l]) => <div key={k} className="field"><label className="fld">{T(l)}</label><input className="input" value={(nc as any)[k]} onChange={(e) => setNc({ ...nc, [k]: e.target.value })} required={k === "title"} /></div>)}
+              {[["title", "Title (English)"], ["title_hi", "Title (हिन्दी)"], ["image_url", "Image URL (/assets/img/…)"], ["link", "Link"]].map(([k, l]) => <div key={k} className="field"><label className="fld">{T(l)}</label><input className="input" value={(nc as any)[k]} onChange={(e) => setNc({ ...nc, [k]: e.target.value })} required={k === "title"} /></div>)}
               <button className="btn btn-primary"><Icon name="plus" />  {T("Add Tile")}</button></form>
             <div className="card pad"><h3>{T("Current Tiles")}</h3>
-              {centres.map((c) => <div key={c.id} className="row between center gap10" style={{ padding: "8px 0", borderBottom: "1px solid var(--line)" }}><img src={c.image_url} alt="" style={{ width: 56, height: 40, objectFit: "cover", borderRadius: 6 }} /><div className="flex1 small"><b>{pick(c, "title")}</b><div className="xs muted">{lang === "hi" ? c.title : c.title_hi} · {c.trl}</div></div><button className="btn btn-danger btn-xs" onClick={() => delCentre(c.id)}><Icon name="trash" /></button></div>)}</div>
+              {centres.map((c) => <div key={c.id} className="row between center gap10" style={{ padding: "8px 0", borderBottom: "1px solid var(--line)" }}><img src={c.image_url} alt="" style={{ width: 56, height: 40, objectFit: "cover", borderRadius: 6 }} /><div className="flex1 small"><b>{pick(c, "title")}</b><div className="xs muted">{lang === "hi" ? c.title : c.title_hi}</div></div><button className="btn btn-danger btn-xs" onClick={() => delCentre(c.id)}><Icon name="trash" /></button></div>)}</div>
           </div>
         )}
 
@@ -287,7 +448,8 @@ export default function Admin() {
             <form className="card pad" onSubmit={addKms}><h3>{T("Add KMS Resource")}</h3>
               <div className="muted xs mb10">{T("Leave the Hindi fields empty to have Bhashini fill them automatically when it is configured.")}</div>
               <div className="field"><label className="fld">{T("Kind")}</label><select className="input" value={nk.kind} onChange={(e) => setNk({ ...nk, kind: e.target.value })}>{[["blog", "Blogs & Articles"], ["audio", "Audio Advisories"], ["video", "Video Library"], ["guide", "Research & Guidelines"]].map(([v, l]) => <option key={v} value={v}>{T(l)}</option>)}</select></div>
-              {[["title", "Title (English)", true], ["title_hi", "Title (हिन्दी)", false], ["description", "Description (English)", false], ["description_hi", "Description (हिन्दी)", false], ["url", "Link (URL)", false], ["published_on", "Published on", false]].map(([k, l, req]) => <div key={k as string} className="field"><label className="fld">{T(l as string)}</label>{(k as string).startsWith("description") ? <textarea className={`input ${(k as string).endsWith("_hi") ? "hi" : ""}`} rows={2} value={nk[k as string]} onChange={(e) => setNk({ ...nk, [k as string]: e.target.value })} /> : <input className={`input ${(k as string).endsWith("_hi") ? "hi" : ""}`} type={k === "published_on" ? "date" : "text"} value={nk[k as string]} onChange={(e) => setNk({ ...nk, [k as string]: e.target.value })} required={!!req} />}</div>)}
+              {[["title", "Title (English)", true], ["title_hi", "Title (हिन्दी)", false], ["description", "Description (English)", false], ["description_hi", "Description (हिन्दी)", false], ["body", "Article body (English — '## ' sub-heading, '- ' bullet, blank line = paragraph)", false], ["slug", "Article page slug (for an on-site article; e.g. my-topic)", false], ["image_url", "Hero image URL (/assets/img/…)", false], ["url", "External link (used when there is no article body)", false], ["published_on", "Published on", false]].map(([k, l, req]) => <div key={k as string} className="field"><label className="fld">{T(l as string)}</label>{((k as string).startsWith("description") || k === "body") ? <textarea className={`input ${(k as string).endsWith("_hi") ? "hi" : ""}`} rows={k === "body" ? 7 : 2} value={nk[k as string]} onChange={(e) => setNk({ ...nk, [k as string]: e.target.value })} /> : <input className={`input ${(k as string).endsWith("_hi") ? "hi" : ""}`} type={k === "published_on" ? "date" : "text"} value={nk[k as string]} onChange={(e) => setNk({ ...nk, [k as string]: e.target.value })} required={!!req} />}</div>)}
+              <div className="muted xs mb10">{T("Fill the body or a slug to publish a full article page at /kms/<slug>. Leave both empty and give an external link for a simple resource.")}</div>
               <button className="btn btn-primary btn-block"><Icon name="plus" />  {T("Add")}</button></form>
             <div className="card pad"><h3>{T("Published resources")} ({kmsRes.length})</h3>
               {kmsRes.map((r) => <div key={r.id} className="row between start gap10" style={{ padding: "8px 0", borderBottom: "1px solid var(--line)" }}><span className="tag tag-blue caps">{T({ blog: "Blog", audio: "Audio", video: "Video", guide: "Guide" }[r.kind])}</span><div className="flex1 small"><b>{pick(r, "title")}</b><div className="xs muted">{lang === "hi" ? r.title : r.title_hi}</div><div className="xs">{pick(r, "description")}</div><div className="xs muted">{r.published_on ? fmtDate(r.published_on) : ""}{r.url && r.url !== "#" ? ` · ${r.url}` : ""}</div></div><button className="btn btn-danger btn-xs" onClick={() => delKms(r.id)}><Icon name="trash" /></button></div>)}
@@ -356,6 +518,8 @@ export default function Admin() {
             <button className="btn btn-primary"><Icon name="check" />  {T("Save Page")}</button>
           </form>
         )}
+          </section>
+        </div>
       </div>
     </Page>
   );

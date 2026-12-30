@@ -40,7 +40,7 @@ export default function About({ kms = false }: { kms?: boolean }) {
               <div key={r.id} className="card pad kms-card">
                 <span className="ic-sq"><Icon name={KIND[r.kind]?.[0] || "file-text"} /></span>
                 <div className="flex1"><span className="tag tag-blue caps" style={{ marginBottom: 6 }}>{T(KIND[r.kind]?.[1] || "")}</span><h4>{pick(r, "title")}</h4><p>{pick(r, "description")}</p>
-                  <div className="row between center"><span className="xs muted">{r.published_on ? fmtDate(r.published_on) : ""}</span>{r.url && <a className="btn btn-ghost btn-xs" href={r.url} target="_blank" rel="noreferrer">{r.kind === "video" ? T("Watch") : r.kind === "audio" ? T("Listen") : T("Read")} <Icon name="external" size={12} /></a>}</div></div>
+                  <div className="row between center"><span className="xs muted">{r.published_on ? fmtDate(r.published_on) : ""}</span>{r.slug ? <Link className="btn btn-ghost btn-xs" to={`/kms/${r.slug}`}>{T("Read")} <Icon name="arrow-right" size={12} /></Link> : r.url && <a className="btn btn-ghost btn-xs" href={r.url} target="_blank" rel="noreferrer">{r.kind === "video" ? T("Watch") : r.kind === "audio" ? T("Listen") : T("Read")} <Icon name="external" size={12} /></a>}</div></div>
               </div>
             ))}
             {!shown.length && <div className="empty" style={{ gridColumn: "1/-1" }}>{T("No resources published yet.")}</div>}

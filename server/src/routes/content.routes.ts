@@ -47,6 +47,14 @@ router.get("/kms", async (_req, res) => {
   res.json(await query<RowDataPacket[]>("SELECT * FROM kms_resources WHERE archived_at IS NULL ORDER BY sort_order, published_on DESC"));
 });
 
+/** A single KMS article (blog) by slug, for its on-site page /kms/:slug. */
+router.get("/kms/:slug", async (req, res) => {
+  const rows = await query<RowDataPacket[]>(
+    "SELECT * FROM kms_resources WHERE slug=:slug AND archived_at IS NULL LIMIT 1", { slug: req.params.slug });
+  if (!rows.length) return res.status(404).json({ error: "Resource not found" });
+  res.json(rows[0]);
+});
+
 router.get("/pages/:slug", async (req, res) => {
   const rows = await query<RowDataPacket[]>("SELECT * FROM static_pages WHERE slug=:slug", { slug: req.params.slug });
   if (!rows.length) return res.status(404).json({ error: "Page not found" });

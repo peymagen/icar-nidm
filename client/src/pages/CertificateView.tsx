@@ -9,7 +9,7 @@ import { FLOW, STATUS_LABEL } from "./Certificates";
 
 const STEPS = [
   { k: "applied", t: "Step 1: Apply & Pay Fee", d: "Farmer details, photographs and animal particulars submitted; certification fee paid." },
-  { k: "submitted", t: "Step 2: Application Submitted", d: "Application received and accepted for evaluation by the NDRI certification cell." },
+  { k: "submitted", t: "Step 2: Application Submitted", d: "Application received and accepted for evaluation by the NDRI Breed Purity certification cell." },
   { k: "under_process", t: "Step 3: NDRI Committee Review", d: "The NDRI committee evaluates the animal against the registered breed standard (within 10 days)." },
   { k: "issued", t: "Step 4: Grading & Certificate", d: "The committee assigns a purity grade (1–5); the digitally signed certificate and report are generated." },
 ];

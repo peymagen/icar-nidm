@@ -154,7 +154,7 @@ export default function Certificates() {
     <Page>
       <Crumb items={isSeller ? [{ label: "Seller Workspace", to: "/seller" }, { label: L("bp_cert") }] : [{ label: L("bp_cert") }]} status={<StatusChip>{T("ICAR-NDRI Breed Evaluation Protocol")}</StatusChip>} />
       <div className="container">
-        {isSeller ? <div className="ws"><Sidebar user={user} items={sellerNav({ certs: issued.length }, user)} subtitle={`${T("Reg ID:")} ${user?.reg_id}`} badge={<span className="tag tag-gold">{(user?.membership || "free").toUpperCase()} TIER</span>} />{main}</div> : <div className="sec">{main}</div>}
+        {isSeller ? <div className="ws"><Sidebar user={user} items={sellerNav({ certs: issued.length }, user)} subtitle={`${T("Reg ID:")} ${user?.reg_id || "—"}`} badge={<span className="tag tag-gold">{(user?.membership || "free").toUpperCase()} TIER</span>} />{main}</div> : <div className="sec">{main}</div>}
       </div>
     </Page>
   );

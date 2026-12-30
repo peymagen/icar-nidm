@@ -41,6 +41,11 @@ export default function SellerListings() {
     load();
   }
   const renew = async (id: number) => { await api.post(`/animals/${id}/renew`); load(); };
+  // Lifecycle: mark sold (hidden from buyers, open enquiries closed), pause, or re-activate for 15 more days.
+  async function changeStatus(a: Animal, status: "active" | "inactive" | "sold") {
+    if (status === "sold" && !confirm(`${T("Mark")} "${a.title}" ${T("as sold? It will be removed from the marketplace and any open enquiries will be closed.")}`)) return;
+    await api.put(`/animals/${a.id}/status`, { status }); load();
+  }
   async function remove(a: Animal) { if (!confirm(`${T("Remove")} "${a.title}" ${T("from the marketplace?")}`)) return; await api.delete(`/animals/${a.id}`); load(); }
   async function bulk(action: "renew" | "remove") {
     if (!sel.length) return;
@@ -65,9 +70,12 @@ export default function SellerListings() {
   }, [rows, q, breed, status, sort]);
 
   const active = rows.filter((r) => r.status === "active");
+  const soldCount = rows.filter((r) => r.status === "sold").length;
+  const inactiveCount = rows.filter((r) => r.status === "inactive").length;
+  const expiredCount = rows.filter((r) => r.status === "expired" || (r.status === "active" && daysLeft(r.expires_at) <= 0)).length;
   const avgYield = active.length ? (active.reduce((s, r) => s + Number(r.milk_yield_day), 0) / active.length).toFixed(1) : "0";
   const enq = rows.reduce((s, r) => s + (r.enquiry_count || 0), 0);
-  const expiring = active.filter((r) => daysLeft(r.expires_at) <= 3).length;
+  const expiring = active.filter((r) => daysLeft(r.expires_at) > 0 && daysLeft(r.expires_at) <= 3).length;
   const listingDays = t("listing.days", "15");
 
   return (
@@ -92,7 +100,7 @@ export default function SellerListings() {
             </div>
 
             <div className="grid g4">
-              <StatCard label={T("Total Herd Registered")} value={rows.length} unit={T("Animals")} icon="grid" foot={<>{active.length} {T("Active")} • {rows.length - active.length} {T("Expired")} • {rows.filter((r) => r.in_deal).length} {T("In Deal")}</>} />
+              <StatCard label={T("Total Herd Registered")} value={rows.length} unit={T("Animals")} icon="grid" foot={<>{active.length} {T("Active")} • {inactiveCount} {T("Inactive")} • {soldCount} {T("Sold")} • {expiredCount} {T("Expired")}</>} />
               <StatCard label={T("Avg. Milking Yield")} value={avgYield} unit={T("L/day")} icon="droplet" foot={<><Icon name="trending-up" size={12} className="ok" /> {T("across active listings")}</>} />
               <StatCard label={T("Enquiries Received")} value={enq} unit={T("Buyers")} icon="message" tone="orange" foot={<>{T("Direct buyer leads on your animals")}</>} />
               <StatCard label={T("Expiring in 3 Days")} value={expiring} icon="clock" tone={expiring ? "orange" : ""} foot={<>{T("Re-upload keeps the listing live for")} {listingDays} {T("days")}</>} />
@@ -102,7 +110,7 @@ export default function SellerListings() {
               <div className="inp-ic flex1" style={{ minWidth: 200 }}><Icon name="search" /><input className="input" placeholder={T("Search by INAPH ear-tag / title")} value={q} onChange={(e) => setQ(e.target.value)} /></div>
               <select className="input" style={{ width: 180 }} value={breed} onChange={(e) => setBreed(e.target.value)}><option value="">{T("Breed: All Breeds (नस्ल)")}</option>{breeds.map((b) => <option key={b}>{b}</option>)}</select>
               <select className="input" style={{ width: 190 }} value={status} onChange={(e) => setStatus(e.target.value)}>
-                <option value="">{T("Status: All Records")}</option><option value="active">{T("Active")}</option><option value="expired">{T("Expired – re-upload")}</option><option value="deal">{T("In Express Deal")}</option><option value="expiring">{T("Expiring soon")}</option>
+                <option value="">{T("Status: All Records")}</option><option value="active">{T("Active")}</option><option value="inactive">{T("Inactive (paused)")}</option><option value="sold">{T("Sold")}</option><option value="expired">{T("Expired – re-upload")}</option><option value="deal">{T("In Express Deal")}</option><option value="expiring">{T("Expiring soon")}</option>
               </select>
               <select className="input" style={{ width: 180 }} value={sort} onChange={(e) => setSort(e.target.value)}>
                 <option value="recent">{T("Sort: Recently Listed")}</option><option value="price">{T("Price (High → Low)")}</option><option value="yield">{T("Milk Yield")}</option><option value="enq">{T("Most Enquiries")}</option>
@@ -117,7 +125,10 @@ export default function SellerListings() {
 
               {shown.map((a) => {
                 const dl = daysLeft(a.expires_at);
-                const expired = a.status === "expired" || dl <= 0;
+                const sold = a.status === "sold";
+                const inactive = a.status === "inactive";
+                const expired = a.status === "expired" || (a.status === "active" && dl <= 0);
+                const live = a.status === "active" && dl > 0;
                 return (
                   <div key={a.id} className="lrow">
                     <input type="checkbox" checked={sel.includes(a.id)} onChange={(e) => setSel((s) => (e.target.checked ? [...s, a.id] : s.filter((x) => x !== a.id)))} style={{ marginTop: 4 }} />
@@ -130,7 +141,10 @@ export default function SellerListings() {
                       <div className="tags">
                         <span className="tag tag-mono">{T("TAG: #")}{a.ear_tag}</span>
                         {a.in_deal ? <span className="tag tag-orange"><Icon name="sparkle" /> {L("express_deal")}</span> : null}
-                        {expired ? <span className="tag tag-red"><Icon name="alert" />  {T("Expired — re-upload required")}</span> : <span className="tag tag-green"><Icon name="check" />  {T("Active Listed")}</span>}
+                        {sold ? <span className="tag tag-dark"><Icon name="check-circle" />  {T("Sold")}</span>
+                          : inactive ? <span className="tag tag-grey"><Icon name="pause" />  {T("Inactive — hidden from buyers")}</span>
+                          : expired ? <span className="tag tag-red"><Icon name="alert" />  {T("Expired — re-upload required")}</span>
+                          : <span className="tag tag-green"><Icon name="check" />  {T("Active Listed")}</span>}
                         {a.breed_purity_certified ? <span className="tag tag-blue"><Icon name="shield-check" />  {T("Breed Purity Certified")}</span> : null}
                       </div>
                       <h3>{pick(a, "title")}{a.title_hi && <span className="hi hi-annot">/ {a.title_hi}</span>}</h3>
@@ -146,12 +160,21 @@ export default function SellerListings() {
                       {editing?.id === a.id ? (
                         <div className="row gap6"><input className="input" type="number" style={{ width: 120, padding: "6px 8px" }} value={editing.price} onChange={(e) => setEditing({ id: a.id, price: e.target.value })} autoFocus /><button className="btn btn-primary btn-xs" onClick={savePrice}>{T("Save")}</button><button className="btn btn-line btn-xs" onClick={() => setEditing(null)}>✕</button></div>
                       ) : <div className="price">{money(a.price)}</div>}
-                      <div className={`xs ${expired ? "red" : dl <= 3 ? "orange" : "muted"}`}>{expired ? `${T("Expired")} ${fmtDate(a.expires_at)}` : `${dl} ${dl !== 1 ? T("days left") : T("day left")} · ${T("valid till")} ${fmtDate(a.expires_at)}`}</div>
+                      <div className={`xs ${expired ? "red" : sold || inactive ? "muted" : dl <= 3 ? "orange" : "muted"}`}>{
+                        sold ? `${T("Sold")}${a.sold_at ? ` · ${fmtDate(a.sold_at)}` : ""}`
+                        : inactive ? T("Paused — not shown to buyers")
+                        : expired ? `${T("Expired")} ${fmtDate(a.expires_at)}`
+                        : `${dl} ${dl !== 1 ? T("days left") : T("day left")} · ${T("valid till")} ${fmtDate(a.expires_at)}`
+                      }</div>
                       <div className="acts">
                         <Link className="btn btn-primary btn-xs" to={`/seller/listings/${a.id}/edit`}><Icon name="edit" />  {T("Edit Info")}</Link>
-                        <button className="btn btn-orange btn-xs" onClick={() => setEditing({ id: a.id, price: String(a.price) })}><Icon name="rupee" />  {T("Update Price")}</button>
-                        <button className="btn btn-ghost btn-xs" onClick={() => toggleDeal(a)}><Icon name="sparkle" /> {a.in_deal ? T("Remove from Deal") : goldActive ? T("Add to Deal") : `${T("Add to Deal")} (${T("Gold")} ₹${t("gold.price", "100")})`}</button>
+                        {!sold && <button className="btn btn-orange btn-xs" onClick={() => setEditing({ id: a.id, price: String(a.price) })}><Icon name="rupee" />  {T("Update Price")}</button>}
+                        {live && <button className="btn btn-ghost btn-xs" onClick={() => toggleDeal(a)}><Icon name="sparkle" /> {a.in_deal ? T("Remove from Deal") : goldActive ? T("Add to Deal") : `${T("Add to Deal")} (${T("Gold")} ₹${t("gold.price", "100")})`}</button>}
+                        {live && <button className="btn btn-line btn-xs" onClick={() => changeStatus(a, "inactive")}><Icon name="pause" />  {T("Mark Inactive")}</button>}
+                        {(live || expired) && <button className="btn btn-line btn-xs" onClick={() => changeStatus(a, "sold")}><Icon name="check-circle" />  {T("Mark Sold")}</button>}
+                        {inactive && <button className="btn btn-green btn-xs" onClick={() => changeStatus(a, "active")}><Icon name="play" />  {T("Activate (")}{listingDays}  {T("days)")}</button>}
                         {expired && <button className="btn btn-green btn-xs" onClick={() => renew(a.id)}><Icon name="upload" />  {T("Re-upload (")}{listingDays}  {T("days)")}</button>}
+                        {sold && <button className="btn btn-green btn-xs" onClick={() => changeStatus(a, "active")}><Icon name="refresh" />  {T("Re-list (")}{listingDays}  {T("days)")}</button>}
                         <button className="btn btn-danger btn-xs" onClick={() => remove(a)}><Icon name="trash" />  {T("Remove")}</button>
                       </div>
                     </div>

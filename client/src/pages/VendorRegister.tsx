@@ -248,7 +248,7 @@ export default function VendorRegister() {
                   <Txt f={f} set={set} k="support_phone" label={T("Query-resolution contact number")} ph="For customer queries" />
                   <Txt f={f} set={set} k="support_email" label={T("Query-resolution email")} type="email" />
                 </div>
-                <div className="note" style={{ background: "#eef8ff", borderColor: "#d5edfc", marginTop: 12 }}>
+                <div className="note" style={{ marginTop: 12 }}>
                   <div className="row center gap8" style={{ fontWeight: 700, marginBottom: 6 }}><Icon name="file-text" size={16} /> {T("Terms & Conditions — Vendor Responsibilities")}</div>
                   <ol style={{ margin: 0, paddingLeft: 18, fontSize: 12.5, lineHeight: 1.6 }}>{TERMS.map((x) => <li key={x} style={{ marginBottom: 4 }}>{T(x)}</li>)}</ol>
                 </div>

@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" fill="none" role="img" aria-label="Ear-tag close-up example">
+  <g fill="#8aa1b8">
+    <path d="M34 30 q26 -14 44 6 q10 12 2 30 q-6 14 -22 16 q-18 2 -24 -14 q-6 -20 0 -44 Z"/>
+  </g>
+  <g>
+    <rect x="52" y="60" width="34" height="26" rx="4" fill="#3f5068"/>
+    <circle cx="69" cy="56" r="4" fill="#3f5068"/>
+    <rect x="58" y="67" width="22" height="3.2" rx="1.6" fill="#cdd8e4"/>
+    <rect x="58" y="74" width="22" height="3.2" rx="1.6" fill="#cdd8e4"/>
+    <rect x="58" y="81" width="14" height="3.2" rx="1.6" fill="#cdd8e4"/>
+  </g>
+</svg>

@@ -28,7 +28,7 @@ export default function Captcha({ onChange }: { onChange: (c: CaptchaState) => v
     <div className="field">
       <label className="fld">{T("Security check — enter the characters shown")}</label>
       <div className="row center gap8">
-        <span className="card" style={{ padding: 4, lineHeight: 0, background: "var(--blue-50)" }} dangerouslySetInnerHTML={{ __html: svg }} aria-label={T("Captcha image")} />
+        <span style={{ display: "inline-flex", lineHeight: 0, border: "1px solid var(--line)", borderRadius: 8, overflow: "hidden" }} dangerouslySetInnerHTML={{ __html: svg }} aria-label={T("Captcha image")} />
         <button type="button" className="btn btn-line btn-icon" onClick={reload} title={T("New code")} aria-label={T("Load a new captcha")}><Icon name="refresh" size={16} /></button>
         <input className="input flex1 mono" value={value} onChange={(e) => { setValue(e.target.value); onChange({ id, value: e.target.value }); }} placeholder={T("Type the code")} autoComplete="off" required style={{ letterSpacing: 2 }} />
       </div>

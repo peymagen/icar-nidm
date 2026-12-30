@@ -3,12 +3,13 @@ import { Link, useNavigate } from "react-router-dom";
 import { Page, Crumb, StatusChip, money } from "../components/Layout";
 import Sidebar from "../components/Sidebar";
 import Icon from "../components/Icon";
+import ExampleImage from "../components/ExampleImage";
 import { sellerNav } from "./SellerDashboard";
 import { api } from "../api/client";
 import { pay } from "../api/payments";
 import { useAuth } from "../auth";
 import { useContent, T, curLang } from "../content";
-import { Breed, Region } from "../types";
+import { Animal, AnimalMedia, Breed, Region } from "../types";
 
 const EMPTY = {
   animal_name: "", breed: "",
@@ -20,12 +21,12 @@ const EMPTY = {
 };
 
 // Animal picture upload — the five angles the PDF requires, plus a video. (Breed Purity Certificate form)
-const ANGLES: { key: string; label: string; hi: string; hint: string; dist: string }[] = [
-  { key: "Lateral", label: "Lateral view", hi: "पार्श्व", hint: "Full side profile — legs, head and tail visible", dist: "3–5 m" },
-  { key: "Front", label: "Front view", hi: "सामने", hint: "Facing the camera, standing straight", dist: "3–5 m" },
-  { key: "Back", label: "Back view", hi: "पीछे", hint: "From directly behind the animal", dist: "3–5 m" },
-  { key: "Udder", label: "Udder view", hi: "थन", hint: "From behind & slightly below; all four teats visible", dist: "1–1.5 m" },
-  { key: "EarTag", label: "Ear tag view", hi: "कान का टैग", hint: "Close-up with the ear-tag number clearly readable", dist: "close-up" },
+const ANGLES: { key: string; label: string; hi: string; hint: string; dist: string; eg: string }[] = [
+  { key: "Lateral", label: "Lateral view", hi: "पार्श्व", hint: "Full side profile — legs, head and tail visible", dist: "3–5 m", eg: "/assets/img/guide/ex-lateral.jpg" },
+  { key: "Front", label: "Front view", hi: "सामने", hint: "Facing the camera, standing straight", dist: "3–5 m", eg: "/assets/img/guide/ex-front.jpg" },
+  { key: "Back", label: "Back view", hi: "पीछे", hint: "From directly behind the animal", dist: "3–5 m", eg: "/assets/img/guide/ex-back.jpg" },
+  { key: "Udder", label: "Udder view", hi: "थन", hint: "From behind & slightly below; all four teats visible", dist: "1–1.5 m", eg: "/assets/img/guide/ex-udder.jpg" },
+  { key: "EarTag", label: "Ear tag view", hi: "कान का टैग", hint: "Close-up with the ear-tag number clearly readable", dist: "close-up", eg: "/assets/img/guide/pose-eartag.jpg" },
 ];
 
 const PHOTO_TIPS = [
@@ -80,6 +81,8 @@ export default function CertificateApply() {
   const [photos, setPhotos] = useState<Record<string, string>>({});
   const [breeds, setBreeds] = useState<Breed[]>([]);
   const [regions, setRegions] = useState<Region[]>([]);
+  const [mine, setMine] = useState<Animal[]>([]);
+  const [picked, setPicked] = useState("");
   const [guide, setGuide] = useState(false);
   const [agree, setAgree] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -89,10 +92,52 @@ export default function CertificateApply() {
   useEffect(() => {
     api.get("/breeds").then((r) => setBreeds(r.data));
     api.get("/regions").then((r) => setRegions(r.data));
+    api.get("/animals/mine").then((r) => setMine(r.data)).catch(() => {});
     if (user) setF((s: any) => ({ ...s, district: user.district || "", state: user.state || "" }));
   }, [user]);
 
   const set = (k: string, v: any) => setF((s: any) => ({ ...s, [k]: v }));
+
+  // Prefill the form from one of the seller's existing listings.
+  // Fields the listing doesn't carry (milk status, Aadhaar when it was a tag listing, etc.) are left blank.
+  async function applyAnimal(a: Animal) {
+    const num = (v: any) => (v === null || v === undefined || v === "" ? "" : v);
+    const weight = a.body_weight ? String(a.body_weight).replace(/[^\d.]/g, "") : "";
+    setF((s: any) => ({
+      ...s,
+      animal_name: a.title || "",
+      breed: a.breed || "",
+      village: a.village || "",
+      district: a.district || "",
+      state: a.state || "",
+      pincode: a.pincode || "",
+      animal_type: a.animal_type === "buffalo" ? "buffalo" : "cattle",
+      id_type: a.ear_tag ? "tag" : a.aadhaar_last4 ? "aadhaar" : s.id_type,
+      ear_tag: a.ear_tag || "",
+      aadhaar_last4: a.aadhaar_last4 || "",
+      age_years: num(a.age_years),
+      age_months: num(a.age_months),
+      weight_kg: weight,
+      calvings: a.calvings || 1,
+      pregnant: a.pregnant ? 1 : 0,
+      pregnancy_month: num(a.pregnancy_month),
+      lactation_yield: num(a.lactation_yield),
+      peak_yield: num(a.peak_yield),
+      video_url: a.video_url || "",
+    }));
+    // Pull the listing's gallery photos into the matching angle slots.
+    // Listings store Lateral / Front / Back / Udder — the EarTag close-up isn't
+    // captured there, so that slot is left for the seller to upload.
+    try {
+      const { data } = await api.get(`/animals/${a.id}/media`);
+      const ph: Record<string, string> = {};
+      (data as AnimalMedia[]).forEach((m) => {
+        if (m.kind === "photo" && m.label && ANGLES.some((x) => x.key === m.label)) ph[m.label] = m.url;
+      });
+      if (!ph.Lateral && a.photo_url) ph.Lateral = a.photo_url;
+      if (Object.keys(ph).length) setPhotos((p) => ({ ...p, ...ph }));
+    } catch { /* no media — leave the photo slots empty */ }
+  }
   const states = Array.from(new Set(regions.map((r) => r.state)));
   // Breed list: cattle → cow (+ heifer) breeds, buffalo → buffalo breeds.
   const breedList = breeds.filter((b) => f.animal_type === "buffalo" ? b.animal_type === "buffalo" : b.animal_type !== "buffalo");
@@ -158,6 +203,26 @@ export default function CertificateApply() {
             </div>
 
             <form onSubmit={submit} className="card pad col" style={{ gap: 6 }}>
+              {/* 0 ─ Autofill from an existing listing ---------------------------- */}
+              {mine.length > 0 && (
+                <div className="note" style={{ marginBottom: 10 }}>
+                  <div className="row between center wrap gap10">
+                    <div className="row center gap8">
+                      <span className="ic-sq" style={{ width: 30, height: 30 }}><Icon name="paw" size={16} /></span>
+                      <div>
+                        <b>{T("Autofill from your listings")}</b>
+                        <div className="xs muted">{T("Pick an animal you have already listed to fill the details and photos below automatically. Anything we don't have on record (e.g. the ear-tag close-up) is left blank for you to complete.")}</div>
+                      </div>
+                    </div>
+                    <select className="input" style={{ maxWidth: 340 }} value={picked}
+                      onChange={(e) => { setPicked(e.target.value); const a = mine.find((x) => String(x.id) === e.target.value); if (a) applyAnimal(a); }}>
+                      <option value="">{T("Select one of your animals…")}</option>
+                      {mine.map((a) => <option key={a.id} value={a.id}>{a.ear_tag ? `#${a.ear_tag} — ` : ""}{a.title}{a.breed ? ` (${a.breed})` : ""}</option>)}
+                    </select>
+                  </div>
+                </div>
+              )}
+
               {/* 1 ─ Farmer details ------------------------------------------------ */}
               <Sec step={1} icon="user" title={T("Farmer Details")} hi="किसान विवरण">
                 <div className="grid g2">
@@ -182,7 +247,7 @@ export default function CertificateApply() {
                   </span>
                 </div>
                 {guide && (
-                  <div className="note" style={{ background: "#eef8ff", borderColor: "#d5edfc", marginBottom: 12 }}>
+                  <div className="note" style={{ marginBottom: 12 }}>
                     <div className="row center gap8" style={{ fontWeight: 700, marginBottom: 6 }}><Icon name="camera" size={16} /> {T("Photo Guide")}</div>
                     <ul style={{ margin: 0, paddingLeft: 18, fontSize: 12.5, lineHeight: 1.6 }}>{PHOTO_TIPS.map((tip) => <li key={tip}>{T(tip)}</li>)}</ul>
                   </div>
@@ -190,9 +255,12 @@ export default function CertificateApply() {
                 <div className="grid g3">
                   {ANGLES.map((a) => (
                     <div key={a.key} className="field">
-                      <label className="fld">{T(a.label)} {curLang() !== "hi" && <span className="hi muted">({a.hi})</span>} <span className="xs muted">· {a.dist}</span><span className="red"> *</span></label>
+                      <div className="row between center gap8" style={{ marginBottom: 6 }}>
+                        <label className="fld" style={{ margin: 0 }}>{T(a.label)} {curLang() !== "hi" && <span className="hi muted">({a.hi})</span>} <span className="xs muted">· {a.dist}</span><span className="red"> *</span></label>
+                        <ExampleImage src={a.eg} label={T(a.label)} hint={T(a.hint)} />
+                      </div>
                       <div className="photo-box" style={{ minHeight: 140 }}>
-                        {photos[a.key] ? <img src={photos[a.key]} alt={a.label} style={{ width: "100%", maxHeight: 160, objectFit: "cover", borderRadius: 8 }} />
+                        {photos[a.key] ? <img src={photos[a.key]} alt={a.label} style={{ width: "100%", height: "auto", objectFit: "contain", borderRadius: 8 }} />
                           : <div className="muted xs tac"><Icon name="image" size={24} /><div>{T(a.hint)}</div></div>}
                         <input type="file" accept="image/*" capture="environment" onChange={(e) => onAngle(a.key, e)} className="mt10" />
                       </div>

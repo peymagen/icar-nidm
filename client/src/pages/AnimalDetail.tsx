@@ -3,6 +3,7 @@ import { useParams, useNavigate, Link } from "react-router-dom";
 import { Page, Crumb, StatusChip, money, fmtDate, animalFallback, SectionHead } from "../components/Layout";
 import AnimalCard from "../components/AnimalCard";
 import Icon from "../components/Icon";
+import Lightbox from "../components/Lightbox";
 import { api } from "../api/client";
 import { useAuth } from "../auth";
 import { useContent, T } from "../content";
@@ -17,6 +18,7 @@ export default function AnimalDetail() {
   const { user } = useAuth();
   const { t, L, pick, M } = useContent();
   const [a, setA] = useState<Animal | null>(null);
+  const [gone, setGone] = useState(false);
   const [media, setMedia] = useState<AnimalMedia[]>([]);
   const [cur, setCur] = useState(0);
   const [similar, setSimilar] = useState<Animal[]>([]);
@@ -24,14 +26,15 @@ export default function AnimalDetail() {
   const [offer, setOffer] = useState("");
   const [sent, setSent] = useState(false);
   const [saved, setSaved] = useState(false);
+  const [lightbox, setLightbox] = useState<number | null>(null);
 
   useEffect(() => {
-    setA(null); setCur(0); setSent(false);
+    setA(null); setGone(false); setCur(0); setSent(false); setLightbox(null);
     api.get(`/animals/${id}`).then((r) => {
       setA(r.data);
       api.get("/animals", { params: { type: r.data.animal_type, limit: 4 } })
         .then((s) => setSimilar(s.data.data.filter((x: Animal) => x.id !== r.data.id).slice(0, 3)));
-    });
+    }).catch(() => setGone(true));
     api.get(`/animals/${id}/media`).then((r) => setMedia(r.data));
   }, [id]);
 
@@ -46,6 +49,18 @@ export default function AnimalDetail() {
     await api.post(`/saved/${id}`); setSaved(true);
   }
 
+  if (gone) return (
+    <Page>
+      <div className="container sec">
+        <div className="empty" style={{ textAlign: "center", padding: "60px 20px" }}>
+          <Icon name="alert" size={40} />
+          <h2 style={{ marginTop: 12 }}>{T("This listing is no longer available")}</h2>
+          <p className="muted">{T("The animal may have been sold or removed by the seller.")}</p>
+          <Link to="/buy-animals" className="btn btn-primary" style={{ marginTop: 10 }}>{T("Browse other animals")}</Link>
+        </div>
+      </div>
+    </Page>
+  );
   if (!a) return <Page><div className="loading">{T("Loading…")}</div></Page>;
 
   const docs = media.filter((m) => m.kind === "certificate");         // optional uploaded certificates
@@ -53,6 +68,7 @@ export default function AnimalDetail() {
   const gallery = visual.length ? visual : [{ id: 0, animal_id: a.id, url: a.photo_url || animalFallback(a.animal_type), kind: "photo" as const, label: "Front" }];
   if (a.video_url && !gallery.some((m) => m.kind === "video")) gallery.push({ id: -1, animal_id: a.id, url: a.video_url, kind: "video", label: "Video" });
   const main = gallery[Math.min(cur, gallery.length - 1)];
+  const photoItems = gallery.filter((m) => m.kind !== "video").map((m) => ({ url: m.url, label: m.label }));
   const typeHi = a.animal_type === "buffalo" ? "भैंस" : a.animal_type === "heifer" ? "बाछी" : "गाय";
 
   // Every registration-form field (R1: "add all fields"); subspecies / milk solids / sire genetics removed.
@@ -85,7 +101,15 @@ export default function AnimalDetail() {
           {/* ---------------- Gallery ---------------- */}
           <div className="gallery">
             <div className="main">
-              {main.kind === "video" ? <video src={main.url} controls style={{ width: "100%", height: "100%", objectFit: "cover" }} /> : <img src={main.url} alt={a.title} />}
+              {main.kind === "video"
+                ? <video src={main.url} controls style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+                : <img src={main.url} alt={a.title} style={{ cursor: "zoom-in" }}
+                    onClick={() => setLightbox(Math.max(0, photoItems.findIndex((p) => p.url === main.url)))} />}
+              {main.kind !== "video" && (
+                <button type="button" className="lb-open" onClick={() => setLightbox(Math.max(0, photoItems.findIndex((p) => p.url === main.url)))} aria-label={T("Zoom photo")}>
+                  <Icon name="search" size={16} /> {T("Zoom")}
+                </button>
+              )}
               <div className="tl">
                 {a.ndri_pure_breed ? <span className="tag tag-solid"><Icon name="shield-check" />  {T("NDRI Verified Purebred")}</span> : <span className="tag tag-solid"><Icon name="badge-check" /> {L("verified_seller")}</span>}
                 {a.in_deal ? <span className="tag tag-orange"><Icon name="sparkle" /> {L("express_deal")}</span> : null}
@@ -95,7 +119,9 @@ export default function AnimalDetail() {
             {gallery.length > 1 && (
               <div className="thumbs">
                 {gallery.map((m, i) => (
-                  <button key={m.id} className={i === cur ? "on" : ""} onClick={() => setCur(i)} aria-label={m.label || `Photo ${i + 1}`}>
+                  <button key={m.id} className={i === cur ? "on" : ""}
+                    onClick={() => { setCur(i); if (m.kind !== "video") setLightbox(Math.max(0, photoItems.findIndex((p) => p.url === m.url))); }}
+                    aria-label={m.label || `Photo ${i + 1}`}>
                     {m.kind === "video" ? <div style={{ display: "grid", placeItems: "center", height: "100%", background: "#0c4425", color: "#fff" }}><Icon name="play" /></div> : <img src={m.url} alt="" />}
                     {m.label && <span className="lb">{m.label}</span>}
                   </button>
@@ -109,6 +135,10 @@ export default function AnimalDetail() {
               {!a.health_status && !a.vaccination && <span className="xs muted">{T("Not provided by seller.")}</span>}
             </div>
           </div>
+
+          {lightbox !== null && photoItems.length > 0 && (
+            <Lightbox items={photoItems} index={Math.min(lightbox, photoItems.length - 1)} onClose={() => setLightbox(null)} onIndex={setLightbox} />
+          )}
 
           {/* ---------------- Head / price ---------------- */}
           <div className="dhead">

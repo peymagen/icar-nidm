@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import { Page, Crumb, StatusChip } from "../components/Layout";
 import Sidebar from "../components/Sidebar";
 import Icon from "../components/Icon";
+import ExampleImage from "../components/ExampleImage";
 import { sellerNav } from "./SellerDashboard";
 import { api } from "../api/client";
 import { useAuth } from "../auth";
@@ -22,11 +23,11 @@ const EMPTY = {
 };
 
 // Multi-angle photo slots (PDF: Lateral / Front / Back / Udder views).
-const ANGLES: { key: string; label: string; hi: string; hint: string; dist: string }[] = [
-  { key: "Lateral", label: "Lateral view", hi: "पार्श्व", hint: "Full side profile — legs, head and tail visible", dist: "3–5 m" },
-  { key: "Front", label: "Front view", hi: "सामने", hint: "Facing the camera, standing straight", dist: "3–5 m" },
-  { key: "Back", label: "Back view", hi: "पीछे", hint: "From directly behind the animal", dist: "3–5 m" },
-  { key: "Udder", label: "Udder view", hi: "थन", hint: "From behind & slightly below; all four teats visible", dist: "1–1.5 m" },
+const ANGLES: { key: string; label: string; hi: string; hint: string; dist: string; eg: string }[] = [
+  { key: "Lateral", label: "Lateral view", hi: "पार्श्व", hint: "Full side profile — legs, head and tail visible", dist: "3–5 m", eg: "/assets/img/guide/ex-lateral.jpg" },
+  { key: "Front", label: "Front view", hi: "सामने", hint: "Facing the camera, standing straight", dist: "3–5 m", eg: "/assets/img/guide/ex-front.jpg" },
+  { key: "Back", label: "Back view", hi: "पीछे", hint: "From directly behind the animal", dist: "3–5 m", eg: "/assets/img/guide/ex-back.jpg" },
+  { key: "Udder", label: "Udder view", hi: "थन", hint: "From behind & slightly below; all four teats visible", dist: "1–1.5 m", eg: "/assets/img/guide/ex-udder.jpg" },
 ];
 
 // Optional credibility certificates (PDF "Optional Certifications" block).
@@ -204,7 +205,7 @@ export default function ListingForm() {
                   <button type="button" className="btn btn-line btn-sm" onClick={() => setGuide((g) => !g)}><Icon name="info" size={14} /> {T("Photo guide")}</button>
                 </div>
                 {guide && (
-                  <div className="note" style={{ background: "#eef8ff", borderColor: "#d5edfc", marginBottom: 12 }}>
+                  <div className="note" style={{ marginBottom: 12 }}>
                     <div className="row center gap8" style={{ fontWeight: 700, marginBottom: 6 }}><Icon name="camera" size={16} /> {T("Photo Guide")}</div>
                     <ul style={{ margin: 0, paddingLeft: 18, fontSize: 12.5, lineHeight: 1.6 }}>
                       {PHOTO_TIPS.map((tip) => <li key={tip}>{T(tip)}</li>)}
@@ -214,9 +215,12 @@ export default function ListingForm() {
                 <div className="grid g2">
                   {ANGLES.map((a) => (
                     <div key={a.key} className="field">
-                      <label className="fld">{T(a.label)} {curLang() !== "hi" && <span className="hi muted">({a.hi})</span>} <span className="xs muted">· {a.dist}</span></label>
+                      <div className="row between center gap8" style={{ marginBottom: 6 }}>
+                        <label className="fld" style={{ margin: 0 }}>{T(a.label)} {curLang() !== "hi" && <span className="hi muted">({a.hi})</span>} <span className="xs muted">· {a.dist}</span></label>
+                        <ExampleImage src={a.eg} label={T(a.label)} hint={T(a.hint)} />
+                      </div>
                       <div className="photo-box" style={{ minHeight: 150 }}>
-                        {photos[a.key] ? <img src={photos[a.key]} alt={a.label} style={{ width: "100%", maxHeight: 180, objectFit: "cover", borderRadius: 8 }} />
+                        {photos[a.key] ? <img src={photos[a.key]} alt={a.label} style={{ width: "100%", height: "auto", objectFit: "contain", borderRadius: 8 }} />
                           : <div className="muted xs tac"><Icon name="image" size={26} /><div>{T(a.hint)}</div></div>}
                         <input type="file" accept="image/*" onChange={(e) => onAngle(a.key, e)} className="mt10" />
                       </div>

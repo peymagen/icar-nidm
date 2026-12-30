@@ -1,7 +1,7 @@
 import { Router } from "express";
 import { RowDataPacket } from "mysql2";
 import { query, exec } from "../db";
-import { requireAuth } from "../middleware/auth";
+import { requireAuth, requireRole } from "../middleware/auth";
 import { sendMail, templates } from "../services/mail";
 import { asLang } from "../services/i18n";
 import { sendSms, smsTemplates } from "../services/sms";
@@ -23,7 +23,7 @@ router.post("/", requireAuth, async (req, res) => {
   const products = await query<RowDataPacket[]>(
     `SELECT p.id, p.name, p.price, p.brand, p.supplier_id, COALESCE(u.farm_name, u.name, p.brand) AS supplier_name
        FROM products p LEFT JOIN users u ON u.id=p.supplier_id
-      WHERE p.archived_at IS NULL AND p.id IN (${ids.map(() => "?").join(",")})`,
+      WHERE p.archived_at IS NULL AND p.status='active' AND p.id IN (${ids.map(() => "?").join(",")})`,
     ids
   );
   const pmap = new Map(products.map((p) => [p.id, p]));
@@ -77,6 +77,18 @@ router.post("/", requireAuth, async (req, res) => {
   if (me[0]?.email) sendMail(me[0].email, templates.order(orderNo, total, bl, payment_method));
   sendSms(phone || me[0]?.phone, smsTemplates.order(orderNo, total, bl, payment_method));
 
+  // Notify the supplier who has to fulfil and collect payment (only when the products belong to a supplier account).
+  const supplierId = products[0]?.supplier_id;
+  if (supplierId) {
+    const sup = await query<RowDataPacket[]>("SELECT email, phone, lang FROM users WHERE id=:id", { id: supplierId });
+    if (sup[0]) {
+      const sl = asLang(sup[0].lang);
+      const buyerName = me[0] ? req.user!.name : "";
+      if (sup[0].email) sendMail(sup[0].email, templates.orderSupplier(orderNo, total, lines.length, buyerName, sl, payment_method));
+      sendSms(sup[0].phone, smsTemplates.orderSupplier(orderNo, total, sl, payment_method));
+    }
+  }
+
   res.status(201).json({ id: r.insertId, order_no: orderNo, supplier, subtotal, gst, delivery, total });
 });
 
@@ -92,6 +104,64 @@ router.get("/mine", requireAuth, async (req, res) => {
     );
   }
   res.json(orders);
+});
+
+/** Orders placed to the signed-in supplier (products with their supplier account). */
+router.get("/supplier", requireAuth, requireRole("supplier", "admin"), async (req, res) => {
+  const key = `u:${req.user!.id}`;
+  const orders = await query<RowDataPacket[]>(
+    `SELECT o.id,o.order_no,o.buyer_id,o.address,o.phone,o.gps_lat,o.gps_lon,o.payment_method,
+            o.supplier,o.supplier_key,o.subtotal,o.gst,o.delivery_fee,o.total,o.status,o.created_at,
+            (o.gps_photo IS NOT NULL) AS has_photo, u.name AS buyer_name
+       FROM orders o LEFT JOIN users u ON u.id=o.buyer_id
+      WHERE o.supplier_key=:key ORDER BY o.created_at DESC`,
+    { key }
+  );
+  for (const o of orders as any[]) {
+    o.items = await query<RowDataPacket[]>("SELECT * FROM order_items WHERE order_id=:oid", { oid: o.id });
+  }
+  res.json(orders);
+});
+
+const SUPPLIER_STATUSES = ["confirmed", "dispatched", "delivered", "cancelled"] as const;
+
+/** Supplier advances the status of an order placed to them. */
+router.patch("/:id/status", requireAuth, requireRole("supplier", "admin"), async (req, res) => {
+  const status = String(req.body?.status || "");
+  if (!(SUPPLIER_STATUSES as readonly string[]).includes(status))
+    return res.status(400).json({ error: "Invalid status" });
+  const key = `u:${req.user!.id}`;
+  const own = await query<RowDataPacket[]>(
+    `SELECT o.id, o.order_no, o.phone, u.email, u.phone AS user_phone, u.lang
+       FROM orders o JOIN users u ON u.id=o.buyer_id
+      WHERE o.id=:id AND o.supplier_key=:key`,
+    { id: Number(req.params.id), key }
+  );
+  if (!own.length) return res.status(404).json({ error: "Order not found" });
+  await exec("UPDATE orders SET status=:st WHERE id=:id", { st: status, id: Number(req.params.id) });
+  // Notify the buyer that the supplier advanced their order.
+  const o = own[0];
+  const bl = asLang(o.lang);
+  if (o.email) sendMail(o.email, templates.orderStatus(o.order_no, status, bl));
+  sendSms(o.phone || o.user_phone, smsTemplates.orderStatus(o.order_no, status, bl));
+  res.json({ ok: true, status });
+});
+
+/** The GPS-stamped delivery-point photo, for the order's buyer or its supplier only. */
+router.get("/:id/photo", requireAuth, async (req, res) => {
+  const rows = await query<RowDataPacket[]>(
+    "SELECT buyer_id, supplier_key, gps_photo FROM orders WHERE id=:id",
+    { id: Number(req.params.id) }
+  );
+  const o = rows[0];
+  if (!o || !o.gps_photo) return res.status(404).json({ error: "No photo" });
+  const owns = o.buyer_id === req.user!.id || o.supplier_key === `u:${req.user!.id}` || req.user!.role === "admin";
+  if (!owns) return res.status(403).json({ error: "Not allowed" });
+  const m = /^data:(image\/[a-z+]+);base64,(.+)$/i.exec(String(o.gps_photo));
+  if (!m) return res.status(404).json({ error: "No photo" });
+  res.set("Content-Type", m[1]);
+  res.set("Cache-Control", "private, max-age=86400");
+  res.send(Buffer.from(m[2], "base64"));
 });
 
 export default router;

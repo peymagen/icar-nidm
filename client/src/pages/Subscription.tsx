@@ -13,6 +13,7 @@ export default function Subscription() {
   const { user, loading, refresh } = useAuth();
   const { t, L, M } = useContent();
   const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
   const [pts, setPts] = useState<any>(null);
   const [copied, setCopied] = useState(false);
   useEffect(() => { if (user) api.get("/points").then((r) => setPts(r.data)).catch(() => null); }, [user]);
@@ -27,12 +28,18 @@ export default function Subscription() {
   const goldDays = t("gold.period_days", "30");
   const goldFeatures = t("plan.gold.features", "Express Animal Deal: add any of your active listings for top placement in search|Express Deal badge on those listings|Gold verified-seller badge|Dedicated NDRI Extension Desk support").split("|");
 
-  async function buyGold() { setBusy(true); try { if (await pay("gold")) await refresh(); } finally { setBusy(false); } }
+  async function buyGold() {
+    setBusy(true); setErr("");
+    try { if (await pay("gold")) await refresh(); }
+    catch (e: any) { setErr(e?.response?.data?.error || T("Payment could not be started. Please try again.")); }
+    finally { setBusy(false); }
+  }
   const copy = () => { navigator.clipboard?.writeText(user.referral_code || ""); setCopied(true); setTimeout(() => setCopied(false), 1500); };
   const isSeller = user.role === "seller" || user.role === "admin";
 
   const body = (
     <section className="col" style={{ gap: 18 }}>
+      {err && <div className="note red" role="alert"><Icon name="alert" /> {err}</div>}
       <div className="card pad row between start wrap gap20">
         <div>
           <div className="row center gap8 mb6"><span className="tag tag-solid caps">{T("Membership")}</span><span className={`tag ${user.membership === "gold" ? "tag-gold" : "tag-grey"}`}>{(user.membership || "free").toUpperCase()} TIER</span></div>

@@ -13,11 +13,13 @@ router.post("/", requireAuth, async (req, res) => {
   const { animal_id, message, offer_price } = req.body;
   if (!animal_id) return res.status(400).json({ error: "animal_id required" });
   const a = await query<RowDataPacket[]>(
-    `SELECT a.seller_id, a.title, s.email AS seller_email, s.name AS seller_name, s.lang AS seller_lang, s.phone AS seller_phone
-       FROM animals a JOIN users s ON s.id=a.seller_id WHERE a.id=:id`,
+    `SELECT a.seller_id, a.title, a.status, a.expires_at, s.email AS seller_email, s.name AS seller_name, s.lang AS seller_lang, s.phone AS seller_phone
+       FROM animals a JOIN users s ON s.id=a.seller_id WHERE a.id=:id AND a.archived_at IS NULL`,
     { id: animal_id }
   );
   if (!a.length) return res.status(404).json({ error: "Animal not found" });
+  if (a[0].status !== "active" || (a[0].expires_at && new Date(a[0].expires_at) < new Date(new Date().toDateString())))
+    return res.status(409).json({ error: "This listing is no longer available for enquiries" });
   const r = await exec(
     `INSERT INTO enquiries (animal_id,buyer_id,seller_id,message,offer_price)
      VALUES (:aid,:bid,:sid,:msg,:offer)`,
@@ -65,6 +67,19 @@ router.put("/:id/status", requireAuth, async (req, res) => {
     { status, id: req.params.id, sid: req.user!.id }
   );
   if (!r.affectedRows) return res.status(404).json({ error: "Not found or not yours" });
+  // Notify the buyer that the seller updated their enquiry.
+  const rows = await query<RowDataPacket[]>(
+    `SELECT a.title, b.email, b.phone, b.lang
+       FROM enquiries e JOIN animals a ON a.id=e.animal_id JOIN users b ON b.id=e.buyer_id
+      WHERE e.id=:id`,
+    { id: req.params.id }
+  );
+  if (rows.length) {
+    const e = rows[0];
+    const bl = asLang(e.lang);
+    if (e.email) sendMail(e.email, templates.enquiryStatus(e.title, status, bl));
+    sendSms(e.phone, smsTemplates.enquiryStatus(e.title, status, bl));
+  }
   res.json({ ok: true });
 });
 

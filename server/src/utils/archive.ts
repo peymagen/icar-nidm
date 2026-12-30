@@ -14,7 +14,7 @@ export const ARCHIVABLE = {
   animals:          { label: "t.title",                       sub: "CONCAT(t.breed, ' · ', IFNULL(t.ear_tag, ''))", ui: "Animals" },
   products:         { label: "t.name",                        sub: "t.brand", ui: "Products" },
   updates:          { label: "t.text",                        sub: "t.posted_on", ui: "Updates" },
-  research_centres: { label: "t.title",                       sub: "t.trl", ui: "Research Tiles" },
+  research_centres: { label: "t.title",                       sub: "t.link", ui: "Research Tiles" },
   kms_resources:    { label: "t.title",                       sub: "t.kind", ui: "KMS Resources" },
   faqs:             { label: "t.question",                    sub: "NULL", ui: "FAQs" },
 } as const;

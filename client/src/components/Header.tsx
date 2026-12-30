@@ -19,6 +19,7 @@ export default function Header() {
   const { user, logout } = useAuth();
   const { t, L, lang, setLang } = useContent();
   const nav = useNavigate();
+  const [menu, setMenu] = useState(false);
   const [fz, setFz] = useState(() => Number(localStorage.getItem("fz") || 100));
   const [hc, setHc] = useState(() => localStorage.getItem("hc") === "1");
   const [dark, setDark] = useState(() => (localStorage.getItem("theme") || (window.matchMedia?.("(prefers-color-scheme: dark)").matches ? "dark" : "light")) === "dark");
@@ -66,22 +67,26 @@ export default function Header() {
         </div>
       </div>
       <div className="tricolor" aria-hidden="true" />
-      <nav className="mainnav" aria-label={T("Main")}>
+      <nav className={`mainnav ${menu ? "open" : ""}`} aria-label={T("Main")}>
         <div className="container">
-          <div className="items">
+          <button className="navtoggle" aria-expanded={menu} aria-controls="mainnav-items"
+            onClick={() => setMenu((v) => !v)}>
+            <Icon name={menu ? "x" : "menu"} size={22} /> {T("Menu")}
+          </button>
+          <div className="items" id="mainnav-items">
             {NAV.map((n) => (
-              <NavLink key={n.to} to={n.to} end={n.end as any} className={({ isActive }) => `nav ${isActive ? "active" : ""}`}>
-                {L(n.key)}{(n.key === "nav.buy" || n.key === "nav.sell") && <Icon name="chevron-down" size={14} />}
+              <NavLink key={n.to} to={n.to} end={n.end as any} onClick={() => setMenu(false)} className={({ isActive }) => `nav ${isActive ? "active" : ""}`}>
+                {L(n.key)}
               </NavLink>
             ))}
           </div>
           {user ? (
             <div className="user">
-              <Link to={dash} className="signin"><Icon name="user" size={16} /> {user.name.split(" ")[0]} · {L("nav.dashboard")}</Link>
-              <button onClick={async () => { await logout(); nav("/"); }}>{L("nav.signout")}</button>
+              <Link to={dash} className="signin" onClick={() => setMenu(false)}><Icon name="user" size={16} /> {user.name.split(" ")[0]} · {L("nav.dashboard")}</Link>
+              <button onClick={async () => { setMenu(false); await logout(); nav("/"); }}>{L("nav.signout")}</button>
             </div>
           ) : (
-            <Link to="/login" className="signin">{L("nav.signin")}</Link>
+            <Link to="/login" className="signin" onClick={() => setMenu(false)}>{L("nav.signin")}</Link>
           )}
         </div>
       </nav>

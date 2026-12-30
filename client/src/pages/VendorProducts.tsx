@@ -19,8 +19,9 @@ const catLabel = (k: string) => CATS.find((c) => c.key === k)?.label || k;
 
 const EMPTY: any = {
   id: 0, name: "", name_hi: "", category: "feed", price: 0, mrp: 0, unit: "", unit_hi: "",
-  stock: 0, batch: "", image_url: "", description: "", supplier_url: "", payment_info: "",
+  stock: 0, batch: "", image_url: "", description: "", supplier_url: "", payment_info: "", photos: [] as string[],
 };
+const MAX_PHOTOS = 6;
 
 /** Resize an image file to a <=800px JPEG data-URL. */
 function readImage(file: File): Promise<string> {
@@ -61,20 +62,35 @@ export default function VendorProducts() {
   const active = vendor?.subscription_status === "active";
   const set = (k: string, v: any) => setF((s: any) => ({ ...s, [k]: v }));
 
-  function startAdd() { setF({ ...EMPTY, category: vendor?.category || "feed" }); setEditing(true); setErr(""); }
-  function startEdit(p: Product) { setF({ ...EMPTY, ...p }); setEditing(true); setErr(""); window.scrollTo({ top: 0, behavior: "smooth" }); }
+  function startAdd() { setF({ ...EMPTY, category: vendor?.category || "feed", photos: [] }); setEditing(true); setErr(""); }
+  function startEdit(p: Product) {
+    setF({ ...EMPTY, ...p, photos: p.image_url ? [p.image_url] : [] }); setEditing(true); setErr(""); window.scrollTo({ top: 0, behavior: "smooth" });
+    // Load the full gallery; fall back to the cover image already set above if none.
+    api.get(`/products/${p.id}/media`).then((r) => {
+      const urls = (r.data as { url: string }[]).map((m) => m.url).filter(Boolean);
+      if (urls.length) setF((s: any) => ({ ...s, photos: urls }));
+    }).catch(() => {});
+  }
   function cancel() { setEditing(false); setF(EMPTY); setErr(""); }
 
   async function onImage(e: React.ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0]; if (!file) return;
-    try { set("image_url", await readImage(file)); } catch { setErr(T("Could not read that image.")); }
+    const files = Array.from(e.target.files || []); e.target.value = ""; if (!files.length) return;
+    try {
+      const added: string[] = [];
+      for (const file of files) added.push(await readImage(file));
+      setF((s: any) => ({ ...s, photos: [...(s.photos || []), ...added].slice(0, MAX_PHOTOS) }));
+    } catch { setErr(T("Could not read that image.")); }
   }
+  const removePhoto = (i: number) => setF((s: any) => ({ ...s, photos: (s.photos || []).filter((_: string, j: number) => j !== i) }));
+  const makeCover = (i: number) => setF((s: any) => { const p = [...(s.photos || [])]; const [m] = p.splice(i, 1); return { ...s, photos: [m, ...p] }; });
 
   async function save(e: React.FormEvent) {
     e.preventDefault(); setBusy(true); setErr("");
     try {
-      if (f.id) await api.put(`/products/${f.id}`, f);
-      else await api.post("/products", f);
+      const photos: string[] = f.photos || [];
+      const payload = { ...f, image_url: photos[0] || "", media: photos.map((url, i) => ({ url, sort_order: i })) };
+      if (f.id) await api.put(`/products/${f.id}`, payload);
+      else await api.post("/products", payload);
       await reload(); cancel();
     } catch (e: any) {
       if (e?.response?.data?.subscription_required) setErr(T("Complete your subscription payment to publish products."));
@@ -84,6 +100,10 @@ export default function VendorProducts() {
   async function remove(p: Product) {
     if (!confirm(T("Remove this product from your store?"))) return;
     try { await api.delete(`/products/${p.id}`); await reload(); } catch { setErr(T("Could not remove product")); }
+  }
+  async function toggleStatus(p: Product) {
+    const next = p.status === "inactive" ? "active" : "inactive";
+    try { await api.put(`/products/${p.id}/status`, { status: next }); await reload(); } catch { setErr(T("Could not update product")); }
   }
 
   return (
@@ -102,7 +122,7 @@ export default function VendorProducts() {
             </div>
 
             {!active && (
-              <div className="note" style={{ background: "#fff6e9", borderColor: "#f0d9b5" }}>
+              <div className="note orange">
                 <Icon name="alert" /><div>{T("Your subscription is pending. You can draft products, but publishing needs an active subscription.")} <Link to="/vendor">{T("Complete payment →")}</Link></div>
               </div>
             )}
@@ -125,10 +145,24 @@ export default function VendorProducts() {
                   <Txt f={f} set={set} k="payment_info" label={T("Payment instructions shown to buyers")} ph="UPI / COD details" />
                 </div>
                 <Txt f={f} set={set} k="description" label={T("Description")} span />
-                <div className="field"><label className="fld">{T("Product image")}</label>
-                  <div className="photo-box" style={{ minHeight: 120 }}>
-                    {f.image_url ? <img src={f.image_url} alt="" style={{ maxHeight: 140, objectFit: "contain", borderRadius: 8 }} /> : <div className="muted xs tac"><Icon name="image" size={24} /><div>{T("Upload a product photo (JPG/PNG)")}</div></div>}
-                    <input type="file" accept="image/*" onChange={onImage} className="mt10" />
+                <div className="field"><label className="fld">{T("Product photos")} <span className="muted xs">({T("the first photo is the cover; up to")} {MAX_PHOTOS})</span></label>
+                  {(f.photos?.length ?? 0) > 0 && (
+                    <div className="row wrap gap10 mb10">
+                      {f.photos.map((url: string, i: number) => (
+                        <div key={i} className="prod-thumb">
+                          <img src={url} alt={`${T("Photo")} ${i + 1}`} />
+                          {i === 0 && <span className="prod-thumb-cover">{T("Cover")}</span>}
+                          <div className="prod-thumb-acts">
+                            {i !== 0 && <button type="button" title={T("Make cover")} onClick={() => makeCover(i)}><Icon name="star" size={13} /></button>}
+                            <button type="button" title={T("Remove photo")} onClick={() => removePhoto(i)}><Icon name="x" size={13} /></button>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                  <div className="photo-box" style={{ minHeight: 90 }}>
+                    <div className="muted xs tac"><Icon name="image" size={24} /><div>{(f.photos?.length ?? 0) >= MAX_PHOTOS ? T("Photo limit reached — remove one to add another") : T("Upload product photos (JPG/PNG) — you can select several")}</div></div>
+                    <input type="file" accept="image/*" multiple disabled={(f.photos?.length ?? 0) >= MAX_PHOTOS} onChange={onImage} className="mt10" />
                   </div></div>
                 {err && <div className="note red"><Icon name="alert" /> {err}</div>}
                 <div className="row gap8 mt10">
@@ -145,10 +179,12 @@ export default function VendorProducts() {
                 <div className="pad muted tac" style={{ paddingTop: 0 }}>{T("No products yet. Click “Add product” to list your first item.")}</div>
               ) : (
                 <table className="tbl">
-                  <thead><tr><th>{T("Product")}</th><th>{T("Category")}</th><th className="tar">{T("Price")}</th><th className="tar">{T("Stock")}</th><th className="tar">{T("Actions")}</th></tr></thead>
+                  <thead><tr><th>{T("Product")}</th><th>{T("Category")}</th><th className="tar">{T("Price")}</th><th className="tar">{T("Stock")}</th><th>{T("Status")}</th><th className="tar">{T("Actions")}</th></tr></thead>
                   <tbody>
-                    {rows.map((p) => (
-                      <tr key={p.id}>
+                    {rows.map((p) => {
+                      const paused = p.status === "inactive";
+                      return (
+                      <tr key={p.id} style={paused ? { opacity: 0.6 } : undefined}>
                         <td><div className="row center gap10">
                           <img src={p.image_url || "/assets/img/feed.svg"} alt="" style={{ width: 40, height: 40, objectFit: "cover", borderRadius: 6, background: "#f3f7fa" }} />
                           <div><b>{p.name}</b>{p.batch && <div className="xs muted mono">{p.batch}</div>}</div>
@@ -156,12 +192,14 @@ export default function VendorProducts() {
                         <td>{T(catLabel(p.category))}</td>
                         <td className="tar">{money(p.price)}{p.mrp ? <div className="xs muted" style={{ textDecoration: "line-through" }}>{money(p.mrp)}</div> : null}</td>
                         <td className="tar">{p.stock > 0 ? p.stock : <span className="tag tag-grey">{T("Out")}</span>}</td>
+                        <td><span className={`tag ${paused ? "tag-orange" : "tag-green"}`}>{paused ? T("Paused") : T("Live")}</span></td>
                         <td className="tar"><div className="row gap6" style={{ justifyContent: "flex-end" }}>
+                          <button className="btn btn-line btn-sm" onClick={() => toggleStatus(p)} title={paused ? T("Show this product in the store") : T("Hide this product from the store")}><Icon name={paused ? "play" : "pause"} size={13} /> {paused ? T("Activate") : T("Pause")}</button>
                           <button className="btn btn-line btn-sm" onClick={() => startEdit(p)}><Icon name="edit" size={13} /> {T("Edit")}</button>
                           <button className="btn btn-ghost btn-sm" onClick={() => remove(p)}><Icon name="trash" size={13} /></button>
                         </div></td>
                       </tr>
-                    ))}
+                    );})}
                   </tbody>
                 </table>
               )}

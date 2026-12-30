@@ -17,7 +17,7 @@ router.get("/updates", async (_req, res) => {
 router.get("/home-stats", async (_req, res) => {
   const animals = await query<RowDataPacket[]>("SELECT COUNT(*) c FROM animals WHERE status='active' AND archived_at IS NULL");
   const cats = await query<RowDataPacket[]>(
-    "SELECT category, COUNT(*) count FROM products WHERE archived_at IS NULL GROUP BY category"
+    "SELECT category, COUNT(*) count FROM products WHERE status='active' AND archived_at IS NULL GROUP BY category"
   );
   res.json({ animals: animals[0].c, productCategories: cats });
 });

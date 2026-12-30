@@ -361,6 +361,7 @@ module.exports = [
 ["Help & Support", "सहायता एवं समर्थन"],
 ["Helpline", "हेल्पलाइन"],
 ["HELPLINE:", "हेल्पलाइन:"],
+["Durable Build", "मजबूत निर्माण"],
 ["High Milk Fat Enhancer", "दुग्ध वसा वर्धक"],
 ["Horn & head structure", "सींग एवं सिर की बनावट"],
 ["Horn Structure", "सींग की बनावट"],
@@ -397,7 +398,6 @@ module.exports = [
 ["Items", "वस्तुएँ"],
 ["Items Total MRP", "वस्तुओं का कुल एमआरपी"],
 ["Key", "कुंजी"],
-["Kicker / TRL label", "किकर / TRL लेबल"],
 ["Kisan Identity & GPS Live-Photo Verification", "किसान पहचान एवं जीपीएस लाइव-फ़ोटो सत्यापन"],
 ["Kisan Verification", "किसान सत्यापन"],
 ["Kisan Verified", "किसान सत्यापित"],
@@ -1263,4 +1263,11 @@ module.exports.push(
   ["Breed purity confirmed against NBAGR accession; strong dairy conformation.","एनबीएजीआर संग्रह के सापेक्ष नस्ल शुद्धता की पुष्टि; सुदृढ़ दुग्ध-उत्पादक बनावट।"],
   ["On-site inspection scheduled.","स्थल निरीक्षण निर्धारित।"],
   ["Fee pending.","शुल्क लंबित।"]
+);
+
+// Photo-slot example-image popup labels (2026-12-30)
+module.exports.push(
+  ["Example", "उदाहरण"],
+  ["example", "उदाहरण"],
+  ["View example", "उदाहरण देखें"]
 );

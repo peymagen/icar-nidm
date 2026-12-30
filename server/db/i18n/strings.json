@@ -359,6 +359,7 @@
  "Help & Support",
  "Helpline",
  "HELPLINE:",
+ "Durable Build",
  "High Milk Fat Enhancer",
  "Horn & head structure",
  "Horn Structure",
@@ -395,7 +396,6 @@
  "Items",
  "Items Total MRP",
  "Key",
- "Kicker / TRL label",
  "Kisan Identity & GPS Live-Photo Verification",
  "Kisan Verification",
  "Kisan Verified",
@@ -849,5 +849,8 @@
  "Maintenance is already running",
  "Account archived",
  "ICAR-NDRI Live Service",
- "Director's Message"
+ "Director's Message",
+ "Example",
+ "example",
+ "View example"
 ]

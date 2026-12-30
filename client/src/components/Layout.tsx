@@ -70,10 +70,12 @@ export function daysLeft(expires?: string | null) {
   return Math.ceil((new Date(expires).getTime() - Date.now()) / 86400000);
 }
 
-export function StatCard({ label, value, unit, foot, icon = "activity", tone = "", children }:
-  { label: ReactNode; value: ReactNode; unit?: ReactNode; foot?: ReactNode; icon?: string; tone?: string; children?: ReactNode }) {
+export function StatCard({ label, value, unit, foot, icon = "activity", tone = "", children, onClick }:
+  { label: ReactNode; value: ReactNode; unit?: ReactNode; foot?: ReactNode; icon?: string; tone?: string; children?: ReactNode; onClick?: () => void }) {
   return (
-    <div className="stat">
+    <div className={`stat${onClick ? " stat-clickable" : ""}`} onClick={onClick} role={onClick ? "button" : undefined}
+      tabIndex={onClick ? 0 : undefined}
+      onKeyDown={onClick ? (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onClick(); } } : undefined}>
       <div className="lbl">{label}</div>
       <div className="num">{value}{unit && <small>{unit}</small>}</div>
       {foot && <div className="ft">{foot}</div>}

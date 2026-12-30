@@ -87,7 +87,6 @@ export default function Home() {
           {centres.map((r) => (
             <div key={r.id} className="rtile">
               <div className="pic" style={{ backgroundImage: `url(${r.image_url})` }}>
-                {r.trl && <span className="trl">{r.trl}</span>}
                 <span className="chk"><Icon name="badge-check" size={16} /></span>
               </div>
               <div className="cap">

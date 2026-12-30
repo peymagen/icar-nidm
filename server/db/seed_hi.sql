@@ -365,6 +365,7 @@ INSERT IGNORE INTO ui_translations (en, hi) VALUES
 ('Help & Support', 'सहायता एवं समर्थन'),
 ('Helpline', 'हेल्पलाइन'),
 ('HELPLINE:', 'हेल्पलाइन:'),
+('Durable Build', 'मजबूत निर्माण'),
 ('High Milk Fat Enhancer', 'दुग्ध वसा वर्धक'),
 ('Horn & head structure', 'सींग एवं सिर की बनावट'),
 ('Horn Structure', 'सींग की बनावट'),
@@ -401,7 +402,6 @@ INSERT IGNORE INTO ui_translations (en, hi) VALUES
 ('Items', 'वस्तुएँ'),
 ('Items Total MRP', 'वस्तुओं का कुल एमआरपी'),
 ('Key', 'कुंजी'),
-('Kicker / TRL label', 'किकर / TRL लेबल'),
 ('Kisan Identity & GPS Live-Photo Verification', 'किसान पहचान एवं जीपीएस लाइव-फ़ोटो सत्यापन'),
 ('Kisan Verification', 'किसान सत्यापन'),
 ('Kisan Verified', 'किसान सत्यापित'),
@@ -1237,7 +1237,10 @@ INSERT IGNORE INTO ui_translations (en, hi) VALUES
 ('4+', '4+'),
 ('Breed purity confirmed against NBAGR accession; strong dairy conformation.', 'एनबीएजीआर संग्रह के सापेक्ष नस्ल शुद्धता की पुष्टि; सुदृढ़ दुग्ध-उत्पादक बनावट।'),
 ('On-site inspection scheduled.', 'स्थल निरीक्षण निर्धारित।'),
-('Fee pending.', 'शुल्क लंबित।');
+('Fee pending.', 'शुल्क लंबित।'),
+('Example', 'उदाहरण'),
+('example', 'उदाहरण'),
+('View example', 'उदाहरण देखें');
 
 -- site_content: fill v_hi only where empty
 UPDATE site_content SET v_hi='इंजी. महेंद्र वर्मा' WHERE k='checkout.assist_name' AND (v_hi IS NULL OR v_hi='');

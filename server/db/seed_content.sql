@@ -75,11 +75,11 @@ INSERT IGNORE INTO site_content (k, v, v_hi) VALUES
  ('pledge.title',     'NDRI Breeder Quality Pledge', 'एनडीआरआई प्रजनक गुणवत्ता प्रतिज्ञा'),
  ('pledge.text',      'All listings carrying the NDRI Breed Purity Certificate are eligible for NDRI-backed buyer dispute mediation and free follow-up breed verification.', 'एनडीआरआई नस्ल-शुद्धता प्रमाणपत्र वाली सभी सूचियाँ एनडीआरआई-समर्थित विवाद मध्यस्थता के लिए पात्र हैं।');
 
-INSERT INTO research_centres (title, title_hi, trl, image_url, link, sort_order) VALUES
- ('Animal Breeding Research Centre', 'पशु प्रजनन अनुसंधान केंद्र', 'TRL 9', '/assets/img/rc-breeding.jpg', '/about', 1),
- ('Livestock Research Centre', 'पशुधन अनुसंधान केंद्र', 'TRL 9', '/assets/img/rc-livestock.jpg', '/about', 2),
- ('Referral Lab', 'रेफरल प्रयोगशाला', 'TRL 9', '/assets/img/rc-referral.jpg', '/about', 3),
- ('Consultancy Lab', 'परामर्श प्रयोगशाला', 'TRL 9', '/assets/img/rc-consultancy.jpg', '/about', 4);
+INSERT INTO research_centres (title, title_hi, image_url, link, sort_order) VALUES
+ ('Animal Breeding Research Centre', 'पशु प्रजनन अनुसंधान केंद्र', '/assets/img/rc-breeding.jpg', '/kms/animal-breeding-research-centre', 1),
+ ('Livestock Research Centre', 'पशुधन अनुसंधान केंद्र', '/assets/img/rc-livestock.jpg', '/kms/livestock-research-centre', 2),
+ ('Referral Lab', 'रेफरल प्रयोगशाला', '/assets/img/rc-referral.jpg', '/kms/referral-lab', 3),
+ ('Consultancy Lab', 'परामर्श प्रयोगशाला', '/assets/img/rc-consultancy.jpg', '/kms/consultancy-lab', 4);
 
 INSERT INTO product_categories (slug, label, label_hi, description, icon, sort_order) VALUES
  ('animals',    'Animals', 'पशु', 'Verified cows, buffaloes & heifers', 'cow', 1),
@@ -151,6 +151,19 @@ UNION ALL SELECT id, '/assets/img/buffalo-murrah.jpg', 'photo', 'Front', 1 FROM 
 UNION ALL SELECT id, '/assets/img/buffalo-murrah-2.jpg', 'photo', 'Side', 2 FROM animals WHERE ear_tag='MUR-NDRI-301'
 UNION ALL SELECT id, '/assets/img/cow-gir.jpg', 'photo', 'Front', 1 FROM animals WHERE ear_tag='GIR-GUJ-112'
 UNION ALL SELECT id, '/assets/img/cow-gir-2.jpg', 'photo', 'Side', 2 FROM animals WHERE ear_tag='GIR-GUJ-112';
+
+-- Gallery photos for the all-breed demo listings (closest existing breed photography).
+INSERT INTO animal_media (animal_id, url, kind, label, sort_order)
+SELECT id, '/assets/img/cow-gir.jpg', 'photo', 'Front', 1 FROM animals WHERE ear_tag='RS-KNL-5501'
+UNION ALL SELECT id, '/assets/img/cow-gir-2.jpg', 'photo', 'Side', 2 FROM animals WHERE ear_tag='RS-KNL-5501'
+UNION ALL SELECT id, '/assets/img/cow-field.jpg', 'photo', 'Front', 1 FROM animals WHERE ear_tag='TP-JPR-2207'
+UNION ALL SELECT id, '/assets/img/cow-field.jpg', 'photo', 'Front', 1 FROM animals WHERE ear_tag='HN-RTK-3310'
+UNION ALL SELECT id, '/assets/img/cow-hf.jpg', 'photo', 'Front', 1 FROM animals WHERE ear_tag='HF-LDH-7720'
+UNION ALL SELECT id, '/assets/img/buffalo-murrah.jpg', 'photo', 'Front', 1 FROM animals WHERE ear_tag='NR-AMR-8812'
+UNION ALL SELECT id, '/assets/img/buffalo-murrah-2.jpg', 'photo', 'Side', 2 FROM animals WHERE ear_tag='NR-AMR-8812'
+UNION ALL SELECT id, '/assets/img/buffalo-murrah-2.jpg', 'photo', 'Front', 1 FROM animals WHERE ear_tag='JF-JND-9903'
+UNION ALL SELECT id, '/assets/img/cow-sahiwal-2.jpg', 'photo', 'Front', 1 FROM animals WHERE ear_tag='RS-KNL-5590'
+UNION ALL SELECT id, '/assets/img/calf.jpg', 'photo', 'Calf', 2 FROM animals WHERE ear_tag='RS-KNL-5590';
 
 -- Subscription plan copy
 INSERT IGNORE INTO site_content (k, v, v_hi) VALUES

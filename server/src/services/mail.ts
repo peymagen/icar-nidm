@@ -101,6 +101,63 @@ export const templates = {
       <p>${esc(next)}</p>`);
   },
 
+  async orderSupplier(orderNo: string, total: number, itemCount: number, buyer: string, lang: Lang = "en", method: "cod" | "supplier" = "cod"): Promise<Mail> {
+    const [title, got, forAmt, itemsLbl, from, next, open] = await trMany([
+      "New order on your store", "You have received a new order", "worth", "Items:", "Buyer:",
+      method === "supplier"
+        ? "Collect payment directly by the method you have stated (e.g. your UPI QR); no payment is collected on the portal."
+        : "This is a Cash on Delivery order; collect payment on delivery.",
+      "Sign in to your supplier dashboard to view the delivery address and update the status.",
+    ], lang);
+    const amount = "₹" + total.toLocaleString(lang === "hi" ? "hi-IN" : "en-IN");
+    return wrap(lang, `${title} · ${orderNo}`, `<p>${esc(got)} <b>${esc(orderNo)}</b> ${esc(forAmt)} <b>${esc(amount)}</b>.</p>
+      <p>${esc(itemsLbl)} <b>${esc(String(itemCount))}</b>${buyer ? ` · ${esc(from)} <b>${esc(buyer)}</b>` : ""}</p>
+      <p>${esc(next)}</p>
+      <p>${esc(open)}</p>`);
+  },
+
+  async orderStatus(orderNo: string, status: string, lang: Lang = "en"): Promise<Mail> {
+    const label: Record<string, string> = { placed: "Placed", confirmed: "Confirmed", dispatched: "Dispatched", delivered: "Delivered", cancelled: "Cancelled" };
+    const [title, body, next] = await trMany([
+      "Order status update", "The status of your order",
+      "Sign in to your dashboard to see the full details.",
+    ], lang);
+    const [st, isNow] = await trMany([label[status] || status, "is now"], lang);
+    return wrap(lang, `${title} · ${orderNo}`, `<p>${esc(body)} <b>${esc(orderNo)}</b> ${esc(isNow)}: <b>${esc(st)}</b>.</p><p>${esc(next)}</p>`);
+  },
+
+  async enquiryStatus(animal: string, status: string, lang: Lang = "en"): Promise<Mail> {
+    const label: Record<string, string> = { new: "New", contacted: "Contacted", answered: "Answered", closed: "Closed" };
+    const [title, body, next] = await trMany([
+      "Enquiry status update", "The status of your enquiry on",
+      "Sign in to your dashboard to view the conversation. Price, inspection and delivery are settled directly with the seller.",
+    ], lang);
+    const [animalHi] = lang === "hi" ? await trMany([animal], lang) : [animal];
+    const [st, isNow] = await trMany([label[status] || status, "is now"], lang);
+    return wrap(lang, title, `<p>${esc(body)} <b>${esc(animalHi)}</b>${lang === "hi" && animalHi !== animal ? ` <span style="color:#5b6b7b">(${esc(animal)})</span>` : ""} ${esc(isNow)}: <b>${esc(st)}</b>.</p><p>${esc(next)}</p>`);
+  },
+
+  async orderStatusSupplier(orderNo: string, status: string, lang: Lang = "en"): Promise<Mail> {
+    const label: Record<string, string> = { placed: "Placed", confirmed: "Confirmed", dispatched: "Dispatched", delivered: "Delivered", cancelled: "Cancelled" };
+    const [title, body, next] = await trMany([
+      "Order status update", "An NDRI administrator updated the status of order",
+      "Sign in to your supplier dashboard for the full order details.",
+    ], lang);
+    const [st, isNow] = await trMany([label[status] || status, "to"], lang);
+    return wrap(lang, `${title} · ${orderNo}`, `<p>${esc(body)} <b>${esc(orderNo)}</b> ${esc(isNow)} <b>${esc(st)}</b>.</p><p>${esc(next)}</p>`);
+  },
+
+  async enquiryStatusSeller(animal: string, status: string, lang: Lang = "en"): Promise<Mail> {
+    const label: Record<string, string> = { new: "New", contacted: "Contacted", answered: "Answered", closed: "Closed" };
+    const [title, body, next] = await trMany([
+      "Enquiry status update", "An NDRI administrator updated the status of the enquiry on your listing",
+      "Sign in to your seller dashboard to view it.",
+    ], lang);
+    const [animalHi] = lang === "hi" ? await trMany([animal], lang) : [animal];
+    const [st, isNow] = await trMany([label[status] || status, "to"], lang);
+    return wrap(lang, title, `<p>${esc(body)} <b>${esc(animalHi)}</b>${lang === "hi" && animalHi !== animal ? ` <span style="color:#5b6b7b">(${esc(animal)})</span>` : ""} ${esc(isNow)} <b>${esc(st)}</b>.</p><p>${esc(next)}</p>`);
+  },
+
   async certIssued(name: string, certNo: string, lang: Lang = "en", grade?: number | null): Promise<Mail> {
     const [title, issued, no, verify, gradeLbl] = await trMany([
       "Breed Purity Certificate issued",

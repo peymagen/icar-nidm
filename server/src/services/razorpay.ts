@@ -29,9 +29,16 @@ export async function createOrder(amountInr: number, receipt: string): Promise<C
   return { mock: false, orderId: order.id, amount, currency: "INR", keyId: config.razorpay.keyId };
 }
 
-/** Verify the checkout signature returned by Razorpay. Mock payments pass. */
+/**
+ * Verify the checkout signature returned by Razorpay.
+ * A mock order (no gateway configured) is honoured ONLY when mock payments are explicitly
+ * enabled (ALLOW_MOCK_PAYMENTS) and no real keys are set — so a demo user can't silently
+ * grant themselves Gold / a subscription with no real payment, and a spoofed "mock_" order
+ * can never bypass a live gateway in production.
+ */
 export function verifySignature(orderId: string, paymentId: string, signature: string): boolean {
-  if (!config.razorpay.enabled || orderId.startsWith("mock_")) return true;
+  if (orderId.startsWith("mock_")) return config.razorpay.allowMock && !config.razorpay.enabled;
+  if (!config.razorpay.enabled) return false;
   const expected = crypto
     .createHmac("sha256", config.razorpay.keySecret)
     .update(`${orderId}|${paymentId}`)

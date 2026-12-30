@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Link } from "react-router-dom";
 import { Product } from "../types";
 import { money } from "./Layout";
 import Icon from "./Icon";
@@ -23,17 +24,17 @@ export default function ProductCard({ p, onOrder }: { p: Product; onOrder: (p: P
   const [qty, setQty] = useState(1);
   const img = p.image_url || "/assets/img/p-bypass-fat.svg";
   const off = p.mrp && p.mrp > p.price ? Math.round(((p.mrp - p.price) / p.mrp) * 100) : 0;
-  const ribbon = p.category === "feed" ? "High Milk Fat Enhancer" : p.category === "veterinary" ? "Lab Certified" : p.category === "equipment" ? "NDRI Recommended" : "Farm Essential";
+  const ribbon = p.category === "feed" ? "High Milk Fat Enhancer" : p.category === "veterinary" ? "Lab Certified" : p.category === "equipment" ? "Durable Build" : "Farm Essential";
   return (
     <div className="pcard">
       <div className="ph">
-        <img src={img} alt={p.name} loading="lazy" />
+        <Link to={`/inputs/${p.id}`} aria-label={pick(p, "name")}><img src={img} alt={p.name} loading="lazy" /></Link>
         <span className="tl tag tag-solid">{T(ribbon)}</span>
         {off > 0 && <span className="tr tag tag-orange">{off}{T("% OFF")}</span>}
       </div>
       <div className="body">
         <div className="brand"><span>{T("Brand:")} <b>{p.brand}</b></span><Stars r={p.rating} n={p.rating_count} /></div>
-        <h3 className="nm">{pick(p, "name")}</h3>
+        <h3 className="nm"><Link to={`/inputs/${p.id}`} className="pcard-link">{pick(p, "name")}</Link></h3>
         {p.description && <div className="desc">{pick(p, "description")}</div>}
         <div className="batch"><span>{T("Batch:")} <b>{p.batch}</b></span><span>{p.stock > 0 ? `${p.stock} ${T("in stock")}` : T("Out of stock")}</span></div>
         <div className="pr">
